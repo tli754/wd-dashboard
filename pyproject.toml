@@ -17,6 +17,9 @@ airflow = [
 dbt = [
     "dbt-snowflake>=1.7",
 ]
+snowflake = [
+    "snowflake-connector-python>=3.10",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",
