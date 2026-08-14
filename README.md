@@ -87,14 +87,41 @@ pytest
 Full setup, linting, Docker, and future-stage instructions (Snowflake,
 dbt, Airflow, Power BI) are in [`docs/setup.md`](docs/setup.md).
 
+## Shopify -> Snowflake RAW ingestion
+
+The first real (non-sample) ingestion pipeline: extracts orders and
+products from the Shopify GraphQL Admin API and loads them into the
+existing `WD_ANALYTICS.RAW.SHOPIFY_ORDERS` / `SHOPIFY_PRODUCTS` tables.
+Safe first command (extracts, validates, writes JSONL, never touches
+Snowflake):
+
+```bash
+python scripts/run_shopify_ingestion.py \
+    --entities orders products \
+    --updated-since 2026-08-01T00:00:00Z \
+    --dry-run --keep-jsonl
+```
+
+See [`docs/shopify_ingestion.md`](docs/shopify_ingestion.md) for the
+full architecture, required Shopify custom-app scopes, environment
+variables, idempotency model, security notes, and current limitations.
+
 ## Planned next stages
 
 1. **Snowflake**: execute `scripts/initialise_snowflake.sql` against a
-   real account and load `data/processed/*.csv` into `RAW`.
-2. **dbt**: point `dbt/wd_analytics` at that Snowflake account and run
+   real account and load `data/processed/*.csv` into `RAW` (separate
+   from, and not required by, the Shopify ingestion above -- the
+   `SHOPIFY_ORDERS`/`SHOPIFY_PRODUCTS` RAW tables already exist and
+   aren't defined in this script).
+2. **Shopify ingestion**: persist a watermark so `--updated-since` is
+   computed automatically, then wire `scripts/run_shopify_ingestion.py`
+   into `dags/wd_ecommerce_pipeline.py` as a scheduled Airflow task (see
+   [`docs/shopify_ingestion.md`](docs/shopify_ingestion.md#next-step)).
+3. **dbt**: point `dbt/wd_analytics` at that Snowflake account and run
    `dbt run` / `dbt test` to build the staging views, dimensional model,
-   and reporting marts.
-3. **Power BI**: build the semantic model and DAX measures documented in
+   and reporting marts over both the CSV-derived RAW tables and the
+   Shopify RAW tables.
+4. **Power BI**: build the semantic model and DAX measures documented in
    [`powerbi/data_model.md`](powerbi/data_model.md) and
    [`powerbi/measures.md`](powerbi/measures.md) against the dbt output,
    then build dashboards.

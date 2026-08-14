@@ -1,0 +1,72 @@
+{
+  "data": {
+    "orders": {
+      "pageInfo": {
+        "hasNextPage": true,
+        "endCursor": "cursor-order-1"
+      },
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Order/1001",
+            "name": "#1001",
+            "createdAt": "2026-08-01T09:00:00Z",
+            "updatedAt": "2026-08-01T09:05:00Z",
+            "processedAt": "2026-08-01T09:00:05Z",
+            "cancelledAt": null,
+            "currencyCode": "NZD",
+            "displayFinancialStatus": "PAID",
+            "displayFulfillmentStatus": "FULFILLED",
+            "customer": { "id": "gid://shopify/Customer/501" },
+            "subtotalPriceSet": {
+              "shopMoney": { "amount": "100.00", "currencyCode": "NZD" }
+            },
+            "totalDiscountsSet": {
+              "shopMoney": { "amount": "10.00", "currencyCode": "NZD" }
+            },
+            "totalShippingPriceSet": {
+              "shopMoney": { "amount": "5.00", "currencyCode": "NZD" }
+            },
+            "totalTaxSet": {
+              "shopMoney": { "amount": "9.75", "currencyCode": "NZD" }
+            },
+            "totalPriceSet": {
+              "shopMoney": { "amount": "104.75", "currencyCode": "NZD" }
+            },
+            "lineItems": {
+              "pageInfo": { "hasNextPage": false, "endCursor": null },
+              "edges": [
+                {
+                  "node": {
+                    "id": "gid://shopify/LineItem/2001",
+                    "quantity": 2,
+                    "sku": "WD-BOOT-01",
+                    "product": { "id": "gid://shopify/Product/3001" },
+                    "variant": { "id": "gid://shopify/ProductVariant/4001" },
+                    "originalUnitPriceSet": {
+                      "shopMoney": { "amount": "55.00", "currencyCode": "NZD" }
+                    },
+                    "discountedTotalSet": {
+                      "shopMoney": { "amount": "100.00", "currencyCode": "NZD" }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 12,
+      "actualQueryCost": 11,
+      "throttleStatus": {
+        "maximumAvailable": 2000.0,
+        "currentlyAvailable": 1989.0,
+        "restoreRate": 100.0
+      }
+    }
+  }
+}

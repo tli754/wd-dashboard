@@ -69,6 +69,31 @@ do real work; `load_snowflake_raw`, `run_dbt_models`, and `run_dbt_tests`
 are placeholders that skip with an explanatory message until Snowflake
 and dbt are wired up.
 
+## Shopify ingestion
+
+The first real ingestion pipeline (as opposed to the sample-CSV path
+above): extracts orders/products from the Shopify GraphQL Admin API and
+loads them into the already-existing `WD_ANALYTICS.RAW.SHOPIFY_ORDERS` /
+`SHOPIFY_PRODUCTS` tables. See
+[`docs/shopify_ingestion.md`](shopify_ingestion.md) for the full
+architecture, required Shopify custom-app scopes, environment variables,
+and security notes. Quick reference:
+
+```bash
+pip install -e ".[snowflake]"   # needed once you drop --dry-run
+
+# Safe first command -- extracts, validates, writes JSONL, skips Snowflake:
+python scripts/run_shopify_ingestion.py \
+    --entities orders products \
+    --updated-since 2026-08-01T00:00:00Z \
+    --dry-run --keep-jsonl
+
+# Real load, once the dry run looks right:
+python scripts/run_shopify_ingestion.py \
+    --entities orders products \
+    --updated-since 2026-08-01T00:00:00Z
+```
+
 ## Snowflake (future integration)
 
 `scripts/initialise_snowflake.sql` is prepared but **not executed** by

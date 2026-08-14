@@ -87,11 +87,13 @@ class SnowflakeConfig:
         )
 
 
-def _connect(config: SnowflakeConfig):
+def connect(config: SnowflakeConfig):
     """Thin wrapper around snowflake.connector.connect, isolated for mocking.
 
     Imported lazily so the rest of ingestion/ keeps working without the
-    optional `snowflake` extra installed.
+    optional `snowflake` extra installed. Public (not `_connect`) so
+    ingestion.snowflake.connection can reuse it for the Shopify loading
+    pipeline instead of duplicating connection setup.
     """
     import snowflake.connector
 
@@ -149,7 +151,7 @@ def check_connection(config: SnowflakeConfig | None = None) -> ConnectionCheck:
         return result
 
     try:
-        conn = _connect(config)
+        conn = connect(config)
     except Exception as exc:  # snowflake.connector raises its own broad hierarchy
         result.errors.append(f"connection failed: {exc}")
         return result

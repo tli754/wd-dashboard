@@ -1,0 +1,79 @@
+{
+  "data": {
+    "products": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "cursor-product-1"
+      },
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Product/3001",
+            "title": "Trail Boot",
+            "handle": "trail-boot",
+            "status": "ACTIVE",
+            "vendor": "WD Outdoor",
+            "productType": "Footwear",
+            "createdAt": "2026-07-01T00:00:00Z",
+            "updatedAt": "2026-08-01T00:00:00Z",
+            "tags": ["footwear", "hiking"],
+            "variants": {
+              "pageInfo": { "hasNextPage": false, "endCursor": null },
+              "edges": [
+                {
+                  "node": {
+                    "id": "gid://shopify/ProductVariant/4001",
+                    "title": "Size 10",
+                    "sku": "WD-BOOT-01",
+                    "price": "55.00",
+                    "compareAtPrice": "65.00",
+                    "inventoryQuantity": 24
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "node": {
+            "id": "gid://shopify/Product/3002",
+            "title": "Wool Sock",
+            "handle": "wool-sock",
+            "status": "ACTIVE",
+            "vendor": "WD Outdoor",
+            "productType": "Accessories",
+            "createdAt": "2026-07-02T00:00:00Z",
+            "updatedAt": "2026-08-02T00:00:00Z",
+            "tags": ["accessories"],
+            "variants": {
+              "pageInfo": { "hasNextPage": false, "endCursor": null },
+              "edges": [
+                {
+                  "node": {
+                    "id": "gid://shopify/ProductVariant/4002",
+                    "title": "One Size",
+                    "sku": "WD-SOCK-02",
+                    "price": "40.00",
+                    "compareAtPrice": null,
+                    "inventoryQuantity": 120
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 8,
+      "actualQueryCost": 7,
+      "throttleStatus": {
+        "maximumAvailable": 2000.0,
+        "currentlyAvailable": 1993.0,
+        "restoreRate": 100.0
+      }
+    }
+  }
+}

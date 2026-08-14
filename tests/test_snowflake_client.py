@@ -123,7 +123,7 @@ class _FakeConnection:
 
 def test_check_connection_all_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_conn = _FakeConnection(("8.20.1", "WD_LOADER", "WD_WH", "WD_ANALYTICS", "RAW"))
-    monkeypatch.setattr(sfc, "_connect", lambda config: fake_conn)
+    monkeypatch.setattr(sfc, "connect", lambda config: fake_conn)
 
     result = sfc.check_connection(_config())
 
@@ -142,7 +142,7 @@ def test_check_connection_connect_failure(monkeypatch: pytest.MonkeyPatch) -> No
     def _boom(config):
         raise Exception("Incorrect username or password was specified")
 
-    monkeypatch.setattr(sfc, "_connect", _boom)
+    monkeypatch.setattr(sfc, "connect", _boom)
 
     result = sfc.check_connection(_config())
 
@@ -163,7 +163,7 @@ def test_check_connection_query_failure_still_closes_connection(
             return self._cursor
 
     fake_conn = _BoomConn(None)
-    monkeypatch.setattr(sfc, "_connect", lambda config: fake_conn)
+    monkeypatch.setattr(sfc, "connect", lambda config: fake_conn)
 
     result = sfc.check_connection(_config())
 
@@ -174,7 +174,7 @@ def test_check_connection_query_failure_still_closes_connection(
 
 def test_check_connection_no_rows_reports_error(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_conn = _FakeConnection(None)
-    monkeypatch.setattr(sfc, "_connect", lambda config: fake_conn)
+    monkeypatch.setattr(sfc, "connect", lambda config: fake_conn)
 
     result = sfc.check_connection(_config())
 

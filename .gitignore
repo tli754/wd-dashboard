@@ -39,6 +39,11 @@ dbt/wd_analytics/profiles.yml
 data/processed/*
 !data/processed/.gitkeep
 
+# Temporary JSONL extracts written by the Shopify ingestion pipeline
+# (ingestion/shopify_pipeline.py) -- never committed, one run-id
+# subdirectory per execution.
+data/tmp/
+
 # Power BI local cache / lock files
 *.pbix.bak
 ~$*.pbix
