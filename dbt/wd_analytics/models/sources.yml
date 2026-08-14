@@ -1,0 +1,47 @@
+version: 2
+
+# RAW-layer Snowflake tables. These do not exist yet in this sample-data
+# phase -- they correspond 1:1 to scripts/initialise_snowflake.sql and to
+# the four CSVs in data/sample/. Staging models reference them via
+# source('wd_raw', <name>) so the lineage is explicit once the Snowflake
+# load stage is implemented.
+sources:
+  - name: wd_raw
+    description: >
+      Raw, untransformed ecommerce data loaded from the ingestion pipeline
+      into Snowflake's RAW schema. One table per source CSV, no business
+      logic applied.
+    database: WD_ANALYTICS
+    schema: RAW
+    tables:
+      - name: customers
+        description: Raw customer records as loaded from customers.csv.
+        columns:
+          - name: customer_id
+            description: Natural key for a customer.
+          - name: created_at
+            description: Date the customer account was created.
+
+      - name: products
+        description: Raw product catalogue records as loaded from products.csv.
+        columns:
+          - name: product_id
+            description: Natural key for a product.
+
+      - name: orders
+        description: Raw order header records as loaded from orders.csv.
+        columns:
+          - name: order_id
+            description: Natural key for an order.
+          - name: customer_id
+            description: Foreign key to customers.customer_id.
+
+      - name: order_items
+        description: Raw order line-item records as loaded from order_items.csv.
+        columns:
+          - name: order_item_id
+            description: Natural key for an order line item.
+          - name: order_id
+            description: Foreign key to orders.order_id.
+          - name: product_id
+            description: Foreign key to products.product_id.

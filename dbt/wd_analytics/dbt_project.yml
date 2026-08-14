@@ -1,0 +1,35 @@
+name: 'wd_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'wd_analytics'
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Materialisation strategy, keyed to the flow:
+#   RAW (Snowflake source tables, not built by dbt)
+#     -> staging (1:1 views over RAW, light cleaning/casting)
+#     -> marts/dimensions + marts/facts (tables, the warehouse for BI)
+#     -> marts/reporting (tables, pre-aggregated for Power BI)
+models:
+  wd_analytics:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      dimensions:
+        +materialized: table
+        +schema: analytics
+      facts:
+        +materialized: table
+        +schema: analytics
+      reporting:
+        +materialized: table
+        +schema: reporting

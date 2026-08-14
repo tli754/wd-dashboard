@@ -1,0 +1,21 @@
+customer_id,first_name,last_name,email,city,region,created_at
+C001,Ursula,Davidson,ursula.davidson@example.co.nz,Auckland,Auckland,2026-07-13
+C002,Isaac,Harris,isaac.harris@example.co.nz,Hamilton,Waikato,2026-02-09
+C003,Xavier,Davidson,xavier.davidson@example.co.nz,Queenstown,Otago,2026-07-13
+C004,Riley,Campbell,riley.campbell@example.co.nz,Rotorua,Bay of Plenty,2026-04-23
+C005,Bailey,Anderson,bailey.anderson@example.co.nz,Wellington,Wellington,2026-03-01
+C006,Hana,Reid,hana.reid@example.co.nz,Rotorua,Bay of Plenty,2026-01-11
+C007,Riley,Grant,riley.grant@example.co.nz,Invercargill,Southland,2026-06-20
+C008,Willow,Singh,willow.singh@example.co.nz,Napier,Hawke's Bay,2026-03-02
+C009,Oliver,Taylor,oliver.taylor@example.co.nz,Tauranga,Bay of Plenty,2026-01-06
+C010,Fiona,Ngata,fiona.ngata@example.co.nz,Dunedin,Otago,2026-03-17
+C011,Ethan,Grant,ethan.grant@example.co.nz,New Plymouth,Taranaki,2026-04-01
+C012,Deepika,Campbell,deepika.campbell@example.co.nz,Napier,Hawke's Bay,2026-01-29
+C013,Leilani,Lambert,leilani.lambert@example.co.nz,Rotorua,Bay of Plenty,2026-03-13
+C014,Bailey,O'Connell,bailey.oconnell@example.co.nz,Nelson,Nelson,2026-02-05
+C015,Mason,Campbell,mason.campbell@example.co.nz,Nelson,Nelson,2026-03-21
+C016,Ursula,Uru,ursula.uru@example.co.nz,Gisborne,Gisborne,2026-04-07
+C017,Sione,Grant,sione.grant@example.co.nz,Invercargill,Southland,2026-01-22
+C018,Bailey,Walker,bailey.walker@example.co.nz,Hamilton,Waikato,2026-03-20
+C019,Caleb,Harris,caleb.harris@example.co.nz,Whangarei,Northland,2026-01-30
+C020,Mason,Ihaka,mason.ihaka@example.co.nz,Palmerston North,Manawatu-Whanganui,2026-06-16

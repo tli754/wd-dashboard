@@ -1,0 +1,109 @@
+version: 2
+
+models:
+  # --- Dimensions ---------------------------------------------------------
+  - name: dim_date
+    description: >
+      Grain: one row per calendar day. Standard generated date dimension,
+      2024-01-01 through 2029-12-31.
+    columns:
+      - name: date_key
+        description: Surrogate key, YYYYMMDD as a number. Joins to fct_order_items.date_key.
+        tests:
+          - unique
+          - not_null
+      - name: date_day
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_customers
+    description: "Grain: one row per customer. Descriptive attributes only."
+    columns:
+      - name: customer_id
+        description: Primary key.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_products
+    description: "Grain: one row per product."
+    columns:
+      - name: product_id
+        description: Primary key.
+        tests:
+          - unique
+          - not_null
+
+  # --- Facts ----------------------------------------------------------------
+  - name: fct_order_items
+    description: >
+      Grain: one row per order line item (order_item_id). The central fact
+      table -- every reporting mart and the Power BI fact table are built
+      from this grain. Carries FKs to dim_date, dim_customers, and
+      dim_products, plus line-level revenue/cost/profit measures.
+    columns:
+      - name: order_item_id
+        description: Primary key.
+        tests:
+          - unique
+          - not_null
+      - name: date_key
+        description: Foreign key to dim_date.date_key.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: customer_id
+        description: Foreign key to dim_customers.customer_id.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: product_id
+        description: Foreign key to dim_products.product_id.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['completed', 'refunded', 'cancelled']
+      - name: quantity
+        tests:
+          - not_null
+
+  # --- Reporting marts (feed Power BI) --------------------------------------
+  - name: mart_daily_sales
+    description: >
+      Grain: one row per calendar day with at least one completed order.
+      Pre-aggregated revenue/units/profit for Power BI trend visuals.
+    columns:
+      - name: order_date
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_customer_summary
+    description: >
+      Grain: one row per customer. Lifetime order count, revenue, and
+      returning-customer flag, based on completed orders only.
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_product_performance
+    description: >
+      Grain: one row per product. Units sold, revenue, and gross profit,
+      based on completed orders only.
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null

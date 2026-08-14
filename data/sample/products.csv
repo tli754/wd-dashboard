@@ -1,0 +1,16 @@
+product_id,sku,product_name,category,unit_cost,unit_price,created_at
+P001,WD-OUT-001,Alpine Shell Jacket,Outerwear,95.00,219.99,2026-02-27
+P002,WD-OUT-002,Merino Half-Zip Fleece,Outerwear,48.00,119.99,2026-01-28
+P003,WD-OUT-003,Rain Poncho,Outerwear,18.00,44.99,2026-01-15
+P004,WD-FOO-004,Trail Runner Shoes,Footwear,62.00,159.99,2026-01-28
+P005,WD-FOO-005,Waterproof Hiking Boots,Footwear,88.00,229.99,2026-01-27
+P006,WD-FOO-006,Merino Hiking Socks 3-Pack,Footwear,9.00,24.99,2026-01-18
+P007,WD-CAM-007,2-Person Tramping Tent,Camping,140.00,349.99,2026-02-16
+P008,WD-CAM-008,Down Sleeping Bag -5C,Camping,95.00,259.99,2026-01-22
+P009,WD-CAM-009,Compact Camp Stove,Camping,22.00,59.99,2026-02-18
+P010,WD-ACC-010,Insulated Drink Bottle 1L,Accessories,8.00,29.99,2026-02-17
+P011,WD-ACC-011,Daypack 24L,Accessories,34.00,89.99,2026-02-15
+P012,WD-ACC-012,Polarised Sunglasses,Accessories,15.00,49.99,2026-01-09
+P013,WD-HOM-013,Wool Throw Blanket,Homeware,26.00,69.99,2026-02-12
+P014,WD-HOM-014,Enamel Camp Mug Set,Homeware,11.00,27.99,2026-02-14
+P015,WD-HOM-015,NZ Native Timber Chopping Board,Homeware,19.00,54.99,2026-01-15

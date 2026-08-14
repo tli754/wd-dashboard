@@ -1,0 +1,14 @@
+# WD Dashboard -- local sample-data pipeline.
+#
+# Current phase: a single service that runs the CSV ingestion pipeline in
+# a container. There is no Airflow, Snowflake, or Power BI service here --
+# those are future integration stages (see docs/setup.md). This compose
+# file is provided so the pipeline can be run reproducibly without a local
+# Python install; it is not required for local development.
+
+services:
+  pipeline:
+    build: .
+    volumes:
+      - ./data/processed:/app/data/processed
+    command: ["python", "scripts/run_sample_pipeline.py"]

@@ -1,0 +1,51 @@
+# Environment / secrets
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Airflow
+airflow.db
+airflow.cfg
+airflow-webserver.pid
+logs/
+standalone_admin_password.txt
+
+# dbt
+dbt/wd_analytics/target/
+dbt/wd_analytics/dbt_packages/
+dbt/wd_analytics/logs/
+**/target/
+**/logs/
+~/.dbt/
+
+# Real dbt profile (only the .example template is committed)
+dbt/wd_analytics/profiles.yml
+
+# Generated processed data (sample inputs and .gitkeep are kept)
+data/processed/*
+!data/processed/.gitkeep
+
+# Power BI local cache / lock files
+*.pbix.bak
+~$*.pbix
+*.pbi.lock
+
+# OS / editor / local tooling
+.DS_Store
+.idea/
+.vscode/
+.claude/

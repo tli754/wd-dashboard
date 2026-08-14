@@ -1,0 +1,47 @@
+[project]
+name = "wd-dashboard"
+version = "0.1.0"
+description = "WD Dashboard: end-to-end data engineering + Power BI portfolio project (sample-data phase)"
+requires-python = ">=3.10"
+readme = "README.md"
+dependencies = [
+    # Intentionally empty for the sample-data phase: ingestion/validation
+    # use only the standard library. Snowflake/dbt/Airflow packages get
+    # added under the optional groups below once those stages are wired up.
+]
+
+[project.optional-dependencies]
+airflow = [
+    "apache-airflow>=2.8,<3",
+]
+dbt = [
+    "dbt-snowflake>=1.7",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.5",
+    "black>=24.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ingestion*"]
+
+[tool.pytest.ini_options]
+# Lets `import ingestion` resolve without an editable install.
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]

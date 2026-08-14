@@ -1,0 +1,23 @@
+# Example dbt profile for the wd_analytics project, targeting Snowflake.
+#
+# This is a template only -- it contains no real credentials. Copy it to
+# ~/.dbt/profiles.yml (dbt's default location, outside the repo) and fill
+# in your own values, or export the equivalent SNOWFLAKE_* environment
+# variables listed in .env.example and reference them here with env_var().
+#
+# Not used in the current sample-CSV phase: dbt has nothing to connect to
+# until the Snowflake RAW layer is populated (see scripts/initialise_snowflake.sql).
+
+wd_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA') }}"
+      threads: 4
