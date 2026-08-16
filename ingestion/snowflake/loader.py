@@ -43,6 +43,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ingestion.shopify.entities import ENTITY_ID_KEYS
+
 logger = logging.getLogger(__name__)
 
 
@@ -73,10 +75,10 @@ class EntityTarget:
 
 ENTITY_TARGETS: dict[str, EntityTarget] = {
     "orders": EntityTarget(
-        "WD_ANALYTICS", "RAW", "SHOPIFY_ORDERS", "SHOPIFY_ORDER_ID", "shopify_order_id"
+        "WD_ANALYTICS", "RAW", "SHOPIFY_ORDERS", "SHOPIFY_ORDER_ID", ENTITY_ID_KEYS["orders"]
     ),
     "products": EntityTarget(
-        "WD_ANALYTICS", "RAW", "SHOPIFY_PRODUCTS", "SHOPIFY_PRODUCT_ID", "shopify_product_id"
+        "WD_ANALYTICS", "RAW", "SHOPIFY_PRODUCTS", "SHOPIFY_PRODUCT_ID", ENTITY_ID_KEYS["products"]
     ),
 }
 

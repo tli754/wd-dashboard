@@ -10,20 +10,36 @@ rather than defining an equivalent one.
 Error messages include the entity id and field name, but never the full
 payload -- so a validation failure can be triaged without printing
 customer-sensitive order/product data to logs.
+
+No JSON-serialisability check is done here: every record reaching this
+module was built by ``build_envelope`` from a Shopify GraphQL response
+that already round-tripped through ``json.loads`` in the client, plus
+plain ``str`` metadata fields -- there is no code path that can hand
+this module a non-JSON-native value. Re-serialising each record just to
+prove that would double the JSON-encoding cost of every run for no
+real safety benefit; ``write_jsonl_atomic`` still fails loudly (and
+atomically) if that assumption is ever broken.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import Any
 
+from ingestion.shopify.entities import ENTITY_ID_KEYS
 from ingestion.validators import ValidationIssue
 
 REQUIRED_ENVELOPE_KEYS = ("shop_domain", "source_updated_at", "ingestion_run_id", "payload")
 
 
-def _parse_timestamp(value: Any) -> datetime:
+def parse_timestamp(value: Any) -> datetime:
+    """Parse a timezone-aware ISO-8601 timestamp (a trailing ``Z`` is accepted).
+
+    Public (not ``_``-prefixed): also used by
+    ``scripts/run_shopify_ingestion.py`` to validate ``--updated-since``
+    against the same rule this module applies to ``source_updated_at``,
+    rather than keeping a second, independently-drifting implementation.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("must be a non-empty string")
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -48,7 +64,7 @@ def _validate_envelope(
         issues.append(ValidationIssue(entity, ref, f"{id_key} must be a non-empty string"))
 
     try:
-        _parse_timestamp(record["source_updated_at"])
+        parse_timestamp(record["source_updated_at"])
     except ValueError as exc:
         issues.append(ValidationIssue(entity, ref, f"source_updated_at: {exc}"))
 
@@ -67,11 +83,6 @@ def _validate_envelope(
                 f"payload id {payload.get('id')!r} does not match {id_key} {entity_id!r}",
             )
         )
-
-    try:
-        json.dumps(record)
-    except (TypeError, ValueError) as exc:
-        issues.append(ValidationIssue(entity, ref, f"record is not JSON-serialisable: {exc}"))
 
     return issues
 
@@ -109,7 +120,7 @@ def validate_order_records(
     records: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[ValidationIssue]]:
     entity = "orders"
-    id_key = "shopify_order_id"
+    id_key = ENTITY_ID_KEYS["orders"]
     issues: list[ValidationIssue] = []
     structurally_valid: list[dict[str, Any]] = []
 
@@ -183,7 +194,7 @@ def validate_product_records(
     records: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[ValidationIssue]]:
     entity = "products"
-    id_key = "shopify_product_id"
+    id_key = ENTITY_ID_KEYS["products"]
     issues: list[ValidationIssue] = []
     structurally_valid: list[dict[str, Any]] = []
 

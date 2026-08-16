@@ -109,6 +109,19 @@ class _StubShopifyClient:
         raise AssertionError(f"unexpected query: {query}")
 
 
+ORDER_PAGE_WITH_ONE_BAD_RECORD = {
+    "orders": {
+        "pageInfo": {"hasNextPage": False, "endCursor": None},
+        "edges": [
+            ORDER_PAGE["orders"]["edges"][0],
+            # Duplicate id of the first order -- dropped by _dedupe_by_id
+            # as a per-record validation issue, not a structural error.
+            ORDER_PAGE["orders"]["edges"][0],
+        ],
+    }
+}
+
+
 class _FailingShopifyClient:
     store_domain = "shop.myshopify.com"
 
@@ -275,6 +288,41 @@ def test_extraction_failure_is_captured_per_entity_not_raised(
 
     assert result.success is False
     assert "simulated extraction failure" in result.results[0].error
+
+
+def test_partial_validation_failure_still_writes_the_clean_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _PartiallyInvalidClient:
+        store_domain = "shop.myshopify.com"
+
+        def execute(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+            if "orders(" in query:
+                return ORDER_PAGE_WITH_ONE_BAD_RECORD
+            return PRODUCT_PAGE
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=True,
+        keep_jsonl=False,
+        shopify_client=_PartiallyInvalidClient(),
+        ingestion_run_id="badd0000badd0000",
+        base_tmp_dir=tmp_path,
+    )
+
+    entity_result = result.results[0]
+    assert entity_result.extracted_count == 2
+    # The one clean record must still be written, not discarded along with
+    # the bad one.
+    assert entity_result.written_count == 1
+    assert entity_result.jsonl_path.exists()
+    lines = entity_result.jsonl_path.read_text().strip().splitlines()
+    assert len(lines) == 1
+    # A partial drop is still reported as a non-passing entity, mirroring
+    # ingestion/pipeline.py's success = not issues convention.
+    assert entity_result.ok is False
+    assert "duplicate id" in entity_result.error
 
 
 def test_one_entity_failure_does_not_block_the_other(

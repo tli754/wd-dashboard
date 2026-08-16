@@ -16,10 +16,19 @@ Per entity (orders, products), independently:
 A failure in one entity does not stop the other from being attempted --
 each gets its own try/except -- but the run as a whole is only reported
 successful if every requested entity succeeded. On any entity failure:
-the local JSONL is kept (for troubleshooting), no Snowflake success is
-claimed, and the error is captured on that entity's result rather than
-raised past the caller, so scripts/run_shopify_ingestion.py can print a
-full summary and exit non-zero.
+the local JSONL is kept (for troubleshooting) and the error is captured
+on that entity's result rather than raised past the caller, so
+scripts/run_shopify_ingestion.py can print a full summary and exit
+non-zero.
+
+Per-record validation issues (e.g. a duplicate id from cursor pagination
+racing a live update) do not abort the whole entity either: the clean
+records are still written to JSONL and, unless ``dry_run``, still loaded
+to Snowflake -- mirroring ``ingestion/pipeline.py``'s "bad records are
+dropped and reported, never silently kept" convention. The entity is
+still reported as not-ok (``ok=False``, local JSONL retained) whenever
+any record was dropped, so a partial data loss always gets human
+attention even though the clean subset made it through.
 
 Named ``shopify_pipeline.py`` rather than reusing ``ingestion/pipeline.py``
 -- that module is already the CSV sample pipeline's entry point
@@ -37,6 +46,7 @@ from pathlib import Path
 from ingestion.config import REPO_ROOT
 from ingestion.jsonl.writer import build_envelope, write_jsonl_atomic
 from ingestion.shopify.client import ShopifyGraphQLClient, ShopifyGraphQLConfig
+from ingestion.shopify.entities import ENTITY_ID_KEYS
 from ingestion.shopify.orders import extract_orders
 from ingestion.shopify.pagination import TruncatedConnectionError
 from ingestion.shopify.products import extract_products
@@ -50,7 +60,6 @@ logger = logging.getLogger(__name__)
 
 TMP_DATA_DIR: Path = REPO_ROOT / "data" / "tmp"
 
-_ENTITY_ID_KEYS = {"orders": "shopify_order_id", "products": "shopify_product_id"}
 _EXTRACTORS = {"orders": extract_orders, "products": extract_products}
 _VALIDATORS = {"orders": validate_order_records, "products": validate_product_records}
 
@@ -148,7 +157,7 @@ def _run_entity(
     snowflake_config: SnowflakeConfig | None,
 ) -> EntityRunResult:
     result = EntityRunResult(entity=entity, ok=False)
-    id_key = _ENTITY_ID_KEYS[entity]
+    id_key = ENTITY_ID_KEYS[entity]
     jsonl_path = run_dir / f"shopify_{entity}.jsonl"
     result.jsonl_path = jsonl_path
 
@@ -169,10 +178,11 @@ def _run_entity(
         clean, issues = _VALIDATORS[entity](envelopes)
         if issues:
             first = issues[0]
-            raise IngestionError(
-                f"{entity}: {len(issues)} record(s) failed validation "
+            result.error = (
+                f"{entity}: {len(issues)} record(s) dropped by validation "
                 f"(e.g. [{first.row_ref}] {first.message})"
             )
+            logger.warning("%s: %s", entity, result.error)
 
         batch = write_jsonl_atomic(clean, jsonl_path)
         if batch.record_count != len(clean):
@@ -190,7 +200,7 @@ def _run_entity(
         )
 
         if dry_run:
-            result.ok = True
+            result.ok = not issues
             return result
 
         config = snowflake_config or SnowflakeConfig.from_env()
@@ -204,7 +214,7 @@ def _run_entity(
                 expected_record_count=batch.record_count,
             )
         result.loaded_count = load_result.rows_loaded
-        result.ok = True
+        result.ok = not issues
 
     except TruncatedConnectionError as exc:
         result.error = f"pagination truncated: {exc}"

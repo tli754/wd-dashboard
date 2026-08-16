@@ -13,7 +13,7 @@ from typing import Any
 
 from ingestion.shopify.client import ShopifyGraphQLClient
 from ingestion.shopify.graphql_queries import PRODUCT_VARIANTS_PAGE_QUERY, PRODUCTS_QUERY
-from ingestion.shopify.pagination import Page, TruncatedConnectionError, paginate
+from ingestion.shopify.pagination import Page, fetch_remaining_nested, paginate
 
 PRODUCTS_PAGE_SIZE = 50
 VARIANTS_PAGE_SIZE = 50
@@ -74,30 +74,15 @@ def _flatten_product(client: ShopifyGraphQLClient, raw_product: dict[str, Any]) 
 def _fetch_remaining_variants(
     client: ShopifyGraphQLClient, product_id: str, start_cursor: str | None
 ) -> list[dict[str, Any]]:
-    def fetch_page(cursor: str | None) -> Page:
-        variables = {"id": product_id, "first": VARIANTS_PAGE_SIZE, "after": cursor}
-        data = client.execute(PRODUCT_VARIANTS_PAGE_QUERY, variables)
-        product_node = data.get("product")
-        if product_node is None:
-            raise TruncatedConnectionError(
-                f"product {product_id}: could not retrieve remaining variants -- "
-                "product was not found on a follow-up query, so the result would "
-                "otherwise be incomplete"
-            )
-        connection = product_node["variants"]
-        nodes = [edge["node"] for edge in connection["edges"]]
-        page_info = connection["pageInfo"]
-        return Page(
-            nodes=nodes,
-            has_next_page=page_info["hasNextPage"],
-            end_cursor=page_info.get("endCursor"),
-        )
-
-    nodes = list(paginate(fetch_page, start_cursor=start_cursor))
-    if len(nodes) > MAX_ADDITIONAL_VARIANTS:
-        raise TruncatedConnectionError(
-            f"product {product_id}: variants exceeded the safety cap of "
-            f"{MAX_ADDITIONAL_VARIANTS} additional items; refusing to continue "
-            "rather than silently return a partial product"
-        )
-    return nodes
+    return fetch_remaining_nested(
+        client,
+        query=PRODUCT_VARIANTS_PAGE_QUERY,
+        parent_id=product_id,
+        parent_response_key="product",
+        connection_key="variants",
+        page_size=VARIANTS_PAGE_SIZE,
+        start_cursor=start_cursor,
+        max_additional=MAX_ADDITIONAL_VARIANTS,
+        entity_label="product",
+        connection_label="variants",
+    )

@@ -20,7 +20,7 @@ from typing import Any
 
 from ingestion.shopify.client import ShopifyGraphQLClient
 from ingestion.shopify.graphql_queries import ORDER_LINE_ITEMS_PAGE_QUERY, ORDERS_QUERY
-from ingestion.shopify.pagination import Page, TruncatedConnectionError, paginate
+from ingestion.shopify.pagination import Page, fetch_remaining_nested, paginate
 
 ORDERS_PAGE_SIZE = 50
 LINE_ITEMS_PAGE_SIZE = 50
@@ -86,30 +86,15 @@ def _flatten_order(client: ShopifyGraphQLClient, raw_order: dict[str, Any]) -> d
 def _fetch_remaining_line_items(
     client: ShopifyGraphQLClient, order_id: str, start_cursor: str | None
 ) -> list[dict[str, Any]]:
-    def fetch_page(cursor: str | None) -> Page:
-        variables = {"id": order_id, "first": LINE_ITEMS_PAGE_SIZE, "after": cursor}
-        data = client.execute(ORDER_LINE_ITEMS_PAGE_QUERY, variables)
-        order_node = data.get("order")
-        if order_node is None:
-            raise TruncatedConnectionError(
-                f"order {order_id}: could not retrieve remaining line items -- "
-                "order was not found on a follow-up query, so the result would "
-                "otherwise be incomplete"
-            )
-        connection = order_node["lineItems"]
-        nodes = [edge["node"] for edge in connection["edges"]]
-        page_info = connection["pageInfo"]
-        return Page(
-            nodes=nodes,
-            has_next_page=page_info["hasNextPage"],
-            end_cursor=page_info.get("endCursor"),
-        )
-
-    nodes = list(paginate(fetch_page, start_cursor=start_cursor))
-    if len(nodes) > MAX_ADDITIONAL_LINE_ITEMS:
-        raise TruncatedConnectionError(
-            f"order {order_id}: line items exceeded the safety cap of "
-            f"{MAX_ADDITIONAL_LINE_ITEMS} additional items; refusing to continue "
-            "rather than silently return a partial order"
-        )
-    return nodes
+    return fetch_remaining_nested(
+        client,
+        query=ORDER_LINE_ITEMS_PAGE_QUERY,
+        parent_id=order_id,
+        parent_response_key="order",
+        connection_key="lineItems",
+        page_size=LINE_ITEMS_PAGE_SIZE,
+        start_cursor=start_cursor,
+        max_additional=MAX_ADDITIONAL_LINE_ITEMS,
+        entity_label="order",
+        connection_label="line items",
+    )

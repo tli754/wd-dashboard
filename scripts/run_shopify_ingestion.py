@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 
 # Allow running as `python scripts/run_shopify_ingestion.py` without
@@ -33,26 +32,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestion.shopify_pipeline import run_shopify_ingestion  # noqa: E402
+from ingestion.validation.records import parse_timestamp  # noqa: E402
 
 
 def _parse_updated_since(value: str) -> str:
     """Validate --updated-since as a timezone-aware ISO-8601 timestamp.
 
-    Returns the original string (not a datetime) -- extract_orders /
-    extract_products pass it straight through into Shopify's
-    ``updated_at:>...`` search syntax.
+    Delegates to ``ingestion.validation.records.parse_timestamp`` -- the
+    same rule the pipeline later applies to every record's
+    ``source_updated_at`` -- rather than a second, independent
+    implementation of the same check. Returns the original string (not a
+    datetime): extract_orders / extract_products pass it straight through
+    into Shopify's ``updated_at:>...`` search syntax.
     """
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parse_timestamp(value)
     except ValueError as exc:
+        if "timezone-aware" in str(exc):
+            raise argparse.ArgumentTypeError(
+                "--updated-since must include a UTC offset (e.g. a trailing Z or "
+                f"+00:00), got {value!r}"
+            ) from exc
         raise argparse.ArgumentTypeError(
             f"--updated-since must be a timezone-aware ISO-8601 timestamp, got {value!r}: {exc}"
         ) from exc
-    if parsed.tzinfo is None:
-        raise argparse.ArgumentTypeError(
-            "--updated-since must include a UTC offset (e.g. a trailing Z or "
-            f"+00:00), got {value!r}"
-        )
     return value
 
 
