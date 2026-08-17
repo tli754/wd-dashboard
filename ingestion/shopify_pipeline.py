@@ -3,6 +3,9 @@
 Per entity (orders, products), independently:
 
     create run ID
+        -> resolve --updated-since: use it if given, else read the
+           persisted watermark (WD_ANALYTICS.METADATA.INGESTION_WATERMARKS,
+           see ingestion/snowflake/watermark.py) -- None if neither exists
         -> extract from Shopify (GraphQL, cursor-paginated, optional
            updated_at incremental filter)
         -> validate records
@@ -40,6 +43,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,8 +57,13 @@ from ingestion.shopify.products import extract_products
 from ingestion.shopify_client import ShopifyConfig, fetch_access_token
 from ingestion.snowflake.connection import snowflake_connection
 from ingestion.snowflake.loader import load_jsonl_to_snowflake
+from ingestion.snowflake.watermark import advance_watermark, read_watermark
 from ingestion.snowflake_client import SnowflakeConfig
-from ingestion.validation.records import validate_order_records, validate_product_records
+from ingestion.validation.records import (
+    parse_timestamp,
+    validate_order_records,
+    validate_product_records,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -195,49 +204,51 @@ def _run_entity(
     result.jsonl_path = jsonl_path
 
     try:
-        nodes = list(_EXTRACTORS[entity](client, updated_since=updated_since))
-        result.extracted_count = len(nodes)
+        with _entity_connection(dry_run, snowflake_config) as conn:
+            if conn is not None and updated_since is None:
+                updated_since = read_watermark(conn, entity=entity, shop_domain=client.store_domain)
 
-        envelopes = [
-            build_envelope(
-                shop_domain=client.store_domain,
-                entity_id_key=id_key,
-                node=node,
-                ingestion_run_id=run_id,
+            nodes = list(_EXTRACTORS[entity](client, updated_since=updated_since))
+            result.extracted_count = len(nodes)
+
+            envelopes = [
+                build_envelope(
+                    shop_domain=client.store_domain,
+                    entity_id_key=id_key,
+                    node=node,
+                    ingestion_run_id=run_id,
+                )
+                for node in nodes
+            ]
+
+            clean, issues = _VALIDATORS[entity](envelopes)
+            if issues:
+                first = issues[0]
+                result.error = (
+                    f"{entity}: {len(issues)} record(s) dropped by validation "
+                    f"(e.g. [{first.row_ref}] {first.message})"
+                )
+                logger.warning("%s: %s", entity, result.error)
+
+            batch = write_jsonl_atomic(clean, jsonl_path)
+            if batch.record_count != len(clean):
+                raise IngestionError(
+                    f"{entity}: wrote {batch.record_count} JSONL line(s) but expected {len(clean)}"
+                )
+            result.written_count = batch.record_count
+            logger.info(
+                "%s: extracted=%s validated=%s written=%s -> %s",
+                entity,
+                len(nodes),
+                len(clean),
+                batch.record_count,
+                jsonl_path,
             )
-            for node in nodes
-        ]
 
-        clean, issues = _VALIDATORS[entity](envelopes)
-        if issues:
-            first = issues[0]
-            result.error = (
-                f"{entity}: {len(issues)} record(s) dropped by validation "
-                f"(e.g. [{first.row_ref}] {first.message})"
-            )
-            logger.warning("%s: %s", entity, result.error)
+            if dry_run:
+                result.ok = not issues
+                return result
 
-        batch = write_jsonl_atomic(clean, jsonl_path)
-        if batch.record_count != len(clean):
-            raise IngestionError(
-                f"{entity}: wrote {batch.record_count} JSONL line(s) but expected {len(clean)}"
-            )
-        result.written_count = batch.record_count
-        logger.info(
-            "%s: extracted=%s validated=%s written=%s -> %s",
-            entity,
-            len(nodes),
-            len(clean),
-            batch.record_count,
-            jsonl_path,
-        )
-
-        if dry_run:
-            result.ok = not issues
-            return result
-
-        config = snowflake_config or SnowflakeConfig.from_env()
-        with snowflake_connection(config) as conn:
             load_result = load_jsonl_to_snowflake(
                 conn,
                 entity=entity,
@@ -246,8 +257,16 @@ def _run_entity(
                 ingestion_run_id=run_id,
                 expected_record_count=batch.record_count,
             )
-        result.loaded_count = load_result.rows_loaded
-        result.ok = not issues
+            result.loaded_count = load_result.rows_loaded
+            result.ok = not issues
+
+            if clean:
+                new_watermark = max(clean, key=lambda r: parse_timestamp(r["source_updated_at"]))[
+                    "source_updated_at"
+                ]
+                advance_watermark(
+                    conn, entity=entity, shop_domain=client.store_domain, new_value=new_watermark
+                )
 
     except TruncatedConnectionError as exc:
         result.error = f"pagination truncated: {exc}"
@@ -263,6 +282,22 @@ def _run_entity(
             _cleanup_local(jsonl_path)
 
     return result
+
+
+@contextmanager
+def _entity_connection(dry_run: bool, snowflake_config: SnowflakeConfig | None):
+    """Yield an open Snowflake connection for a non-dry-run entity, or None for a dry run.
+
+    Opened once per entity, covering watermark read, load, and watermark
+    advance -- a dry run never reaches any of that (see the "dry_run
+    never opens a Snowflake connection" guarantee).
+    """
+    if dry_run:
+        yield None
+        return
+    config = snowflake_config or SnowflakeConfig.from_env()
+    with snowflake_connection(config) as conn:
+        yield conn
 
 
 def _cleanup_local(jsonl_path: Path) -> None:

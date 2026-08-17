@@ -129,6 +129,26 @@ class _FailingShopifyClient:
         raise TruncatedConnectionError("simulated extraction failure")
 
 
+class _RecordingShopifyClient(_StubShopifyClient):
+    """Like _StubShopifyClient, but records the GraphQL variables it was called with."""
+
+    def __init__(self) -> None:
+        self.seen_variables: list[dict[str, Any]] = []
+
+    def execute(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+        self.seen_variables.append(variables or {})
+        return super().execute(query, variables)
+
+
+class _EmptyShopifyClient:
+    store_domain = "shop.myshopify.com"
+
+    def execute(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+        if "orders(" in query:
+            return {"orders": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "edges": []}}
+        return {"products": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "edges": []}}
+
+
 def test_dry_run_extracts_validates_writes_jsonl_and_skips_snowflake(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -184,6 +204,7 @@ def test_successful_end_to_end_pipeline_loads_and_cleans_up(
 
     monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
     monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", lambda *a, **k: None)
 
     result = run_shopify_ingestion(
         entities=["orders", "products"],
@@ -224,6 +245,8 @@ def test_keep_jsonl_retains_file_after_successful_load(
 
     monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
     monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+    monkeypatch.setattr(pipeline_module, "read_watermark", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", lambda *a, **k: None)
 
     result = run_shopify_ingestion(
         entities=["orders"],
@@ -254,6 +277,7 @@ def test_failure_retains_local_jsonl_and_reports_non_success(
         yield object()
 
     monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", lambda *a, **k: None)
 
     result = run_shopify_ingestion(
         entities=["orders"],
@@ -350,3 +374,216 @@ def test_one_entity_failure_does_not_block_the_other(
     assert by_entity["orders"].ok is False
     assert by_entity["products"].ok is True
     assert result.success is False
+
+
+def test_missing_updated_since_reads_and_uses_the_persisted_watermark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        assert entity == "orders"
+        assert shop_domain == "shop.myshopify.com"
+        return "2026-08-01T00:00:00+00:00"
+
+    def fake_advance_watermark(conn, *, entity, shop_domain, new_value):
+        pass
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(
+            entity=entity, table_fqn="x", rows_loaded=expected_record_count, stage_path="x"
+        )
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", fake_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    client = _RecordingShopifyClient()
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=client,
+        snowflake_config=object(),
+        ingestion_run_id="wm000000wm000000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is True
+    assert client.seen_variables[0]["query"] == "updated_at:>2026-08-01T00:00:00+00:00"
+
+
+def test_explicit_updated_since_skips_watermark_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    def boom_read_watermark(*a, **k):
+        raise AssertionError("read_watermark must not be called when --updated-since is given")
+
+    def fake_advance_watermark(conn, *, entity, shop_domain, new_value):
+        pass
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(
+            entity=entity, table_fqn="x", rows_loaded=expected_record_count, stage_path="x"
+        )
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", boom_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", fake_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    client = _RecordingShopifyClient()
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since="2026-08-05T00:00:00Z",
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=client,
+        snowflake_config=object(),
+        ingestion_run_id="wm100000wm100000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is True
+    assert client.seen_variables[0]["query"] == "updated_at:>2026-08-05T00:00:00Z"
+
+
+def test_successful_load_advances_watermark_to_max_source_updated_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    advanced: list[dict[str, Any]] = []
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        return None
+
+    def fake_advance_watermark(conn, *, entity, shop_domain, new_value):
+        advanced.append({"entity": entity, "shop_domain": shop_domain, "new_value": new_value})
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(
+            entity=entity, table_fqn="x", rows_loaded=expected_record_count, stage_path="x"
+        )
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", fake_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=_StubShopifyClient(),
+        snowflake_config=object(),
+        ingestion_run_id="wm200000wm200000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is True
+    assert len(advanced) == 1
+    assert advanced[0]["entity"] == "orders"
+    assert advanced[0]["shop_domain"] == "shop.myshopify.com"
+    # ORDER_PAGE's single order has updatedAt="2026-08-01T00:00:00Z"
+    assert advanced[0]["new_value"] == "2026-08-01T00:00:00Z"
+
+
+def test_load_failure_does_not_advance_watermark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        return None
+
+    def boom_advance_watermark(*a, **k):
+        raise AssertionError("advance_watermark must not be called after a failed load")
+
+    def failing_loader(*a, **k):
+        raise RuntimeError("Snowflake unreachable")
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", boom_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", failing_loader)
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=_StubShopifyClient(),
+        snowflake_config=object(),
+        ingestion_run_id="wm300000wm300000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is False
+
+
+def test_zero_records_is_a_success_that_does_not_advance_watermark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        return "2026-08-01T00:00:00Z"
+
+    def boom_advance_watermark(*a, **k):
+        raise AssertionError("advance_watermark must not be called when nothing was loaded")
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(entity=entity, table_fqn="x", rows_loaded=0, stage_path="x")
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", boom_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=_EmptyShopifyClient(),
+        snowflake_config=object(),
+        ingestion_run_id="wm400000wm400000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is True
+    assert result.results[0].loaded_count == 0
