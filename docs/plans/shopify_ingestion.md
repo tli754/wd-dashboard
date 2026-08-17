@@ -199,11 +199,8 @@ dbt-layer concern, out of scope here.
   `read_all_orders` scope. Without it, `--updated-since` values older
   than 60 days will silently return fewer orders than expected -- this
   is a Shopify API restriction, not a bug in this pipeline.
-- **No persisted watermark**: `--updated-since` is derived from
-  Airflow's own `data_interval_start` for scheduled runs (see
-  **Airflow orchestration** below) or must be supplied by hand for a
-  manual CLI run; nothing here remembers the last successful extraction
-  time independent of the schedule. See **Next step**.
+- ~~**No persisted watermark**~~ -- resolved, see **Incremental watermark**
+  below.
 - **No dbt deduplication**: RAW may contain multiple versions of the same
   object; picking the latest is future dbt work.
 - **No customer entity**: customers are referenced by ID only (on
@@ -225,17 +222,22 @@ local sample-CSV pipeline and has nothing to do with Shopify). No
 dependency edge exists between the two tasks: a failure in one doesn't
 block the other, matching this module's own per-entity failure
 isolation. Each task calls `run_shopify_ingestion` directly (not via
-subprocess), passing that run's `data_interval_start` as
-`--updated-since` -- Airflow's own logical window start, which needs no
-persisted state. Like `wd_ecommerce_pipeline.py`, the DAG module imports
-cleanly with no Shopify/Snowflake credentials present (the pipeline
-import happens inside each task callable, not at module load time).
+subprocess), leaving `updated_since` unset so it resolves from the
+persisted watermark (see **Incremental watermark** below) rather than
+from any Airflow-scheduling state. Like `wd_ecommerce_pipeline.py`, the
+DAG module imports cleanly with no Shopify/Snowflake credentials present
+(the pipeline import happens inside each task callable, not at module
+load time).
 
-## Next step
+## Incremental watermark
 
-Once this pipeline has run reliably for a while: persist a watermark
-(last successful `SOURCE_UPDATED_AT` per entity, e.g. in a small
-Snowflake table or Airflow Variable) so `--updated-since` reflects the
-last successful extraction instead of the schedule's logical window --
-this matters most for catching up after a missed or failed run, since
-`data_interval_start` alone doesn't account for that.
+`--updated-since`, when not supplied explicitly, is resolved from a
+persisted per-`(entity, shop_domain)` watermark in
+`WD_ANALYTICS.METADATA.INGESTION_WATERMARKS` (see
+`ingestion/snowflake/watermark.py` and `docs/architecture.md`'s
+"Snowflake schema ownership and evolution"). The watermark only advances
+after a load actually succeeds, to the max `SOURCE_UPDATED_AT` among the
+records that were loaded -- so a failed or skipped run never loses data:
+the next successful run (whether the daily DAG or a manual CLI run)
+picks up exactly where the last one left off. An explicit
+`--updated-since` always overrides the stored watermark.

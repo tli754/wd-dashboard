@@ -19,11 +19,14 @@ Airflow task lets retries/alerts/history track the two independently.
 
 Incremental window
 -------------------
-There is no persisted watermark yet (see docs/plans/shopify_ingestion.md
-"Next step"). Instead, each scheduled run passes its own
-``data_interval_start`` as ``--updated-since`` -- Airflow's own logical
-window start, which comes free from the ``@daily`` schedule and needs no
-new state to build or store.
+``updated_since`` is left unset here -- ``run_shopify_ingestion`` resolves
+it from the persisted watermark in
+``WD_ANALYTICS.METADATA.INGESTION_WATERMARKS`` (see
+``ingestion/snowflake/watermark.py``), the last point this entity was
+successfully loaded through, whether by this DAG or a manual CLI run. A
+failed or skipped run doesn't lose anything: the next successful run
+picks up exactly where the last one left off, since the watermark only
+advances after a load actually succeeds.
 
 This module must import cleanly with no Shopify/Snowflake credentials
 present -- like ``wd_ecommerce_pipeline.py``, it's validated in CI/tests
@@ -47,19 +50,14 @@ default_args = {
 }
 
 
-def _run_entity(entity: str, data_interval_start: datetime) -> None:
-    """Run one Shopify entity for this scheduled window.
-
-    Shared by both task callables below; ``data_interval_start`` is
-    injected by Airflow (a tz-aware ``pendulum.DateTime``) and used
-    directly as ``--updated-since`` -- see the module docstring.
-    """
+def _run_entity(entity: str) -> None:
+    """Run one Shopify entity, letting the persisted watermark resolve
+    ``--updated-since`` -- see the module docstring."""
     from ingestion.shopify_pipeline import run_shopify_ingestion
 
-    updated_since = data_interval_start.isoformat()
     result = run_shopify_ingestion(
         entities=[entity],
-        updated_since=updated_since,
+        updated_since=None,
         dry_run=False,
         keep_jsonl=False,
     )
@@ -68,19 +66,19 @@ def _run_entity(entity: str, data_interval_start: datetime) -> None:
         raise ValueError(f"Shopify {entity} ingestion failed -- see task log above for details")
 
 
-def _extract_load_orders(data_interval_start: datetime, **_context) -> None:
-    _run_entity("orders", data_interval_start)
+def _extract_load_orders(**_context) -> None:
+    _run_entity("orders")
 
 
-def _extract_load_products(data_interval_start: datetime, **_context) -> None:
-    _run_entity("products", data_interval_start)
+def _extract_load_products(**_context) -> None:
+    _run_entity("products")
 
 
 with DAG(
     dag_id="wd_shopify_ingestion",
     description=(
         "Shopify GraphQL Admin API -> Snowflake RAW ingestion: orders and "
-        "products, extracted incrementally each day via data_interval_start."
+        "products, extracted incrementally each day via a persisted watermark."
     ),
     default_args=default_args,
     schedule="@daily",

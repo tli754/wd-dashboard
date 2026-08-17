@@ -119,13 +119,14 @@ variables, idempotency model, security notes, and current limitations.
    yet; nothing loads CSV data into Snowflake until `load_snowflake_raw`
    in `dags/wd_ecommerce_pipeline.py` is implemented (see
    `docs/architecture.md`).
-2. **Shopify ingestion**: persist a watermark so `--updated-since` is
-   computed from the last successful run instead of Airflow's
-   `data_interval_start` (see
-   [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md#next-step)).
-   `scripts/run_shopify_ingestion.py` is already wired into
-   [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py) as a
-   daily Airflow DAG.
+2. **Shopify ingestion**: `scripts/run_shopify_ingestion.py` and
+   [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py) already
+   persist a per-entity watermark
+   (`WD_ANALYTICS.METADATA.INGESTION_WATERMARKS`, see
+   [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md#incremental-watermark))
+   -- `--updated-since` is computed automatically from the last
+   successful load, shared by both the CLI and the daily Airflow DAG.
+   Needs a real Snowflake account to actually run against.
 3. **dbt**: point the `dbt/` project at that Snowflake account and run
    `dbt run` / `dbt test` to build the staging views, dimensional model,
    and reporting marts over both the CSV-derived RAW tables and the
