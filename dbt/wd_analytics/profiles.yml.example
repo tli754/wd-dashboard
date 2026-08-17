@@ -6,7 +6,7 @@
 # variables listed in .env.example and reference them here with env_var().
 #
 # Not used in the current sample-CSV phase: dbt has nothing to connect to
-# until the Snowflake RAW layer is populated (see scripts/initialise_snowflake.sql).
+# until the Snowflake RAW layer is populated (see migrations/V1.0.0__init_wd_analytics.sql, applied via schemachange deploy).
 
 wd_analytics:
   target: dev

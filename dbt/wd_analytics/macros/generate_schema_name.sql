@@ -4,7 +4,7 @@
     dbt behaviour of concatenating it onto the target schema
     (e.g. `analytics_staging`). Keeps Snowflake schemas matching the
     RAW / STAGING / ANALYTICS / REPORTING layout in
-    scripts/initialise_snowflake.sql.
+    migrations/V1.0.0__init_wd_analytics.sql.
 #}
 
 {% macro generate_schema_name(custom_schema_name, node) -%}
