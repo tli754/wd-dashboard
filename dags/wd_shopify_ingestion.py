@@ -63,9 +63,9 @@ def _run_entity(entity: str, data_interval_start: datetime) -> None:
         dry_run=False,
         keep_jsonl=False,
     )
+    result.print_summary()
     if not result.success:
-        errors = "; ".join(f"{r.entity}: {r.error}" for r in result.results if not r.ok)
-        raise ValueError(f"Shopify {entity} ingestion failed: {errors}")
+        raise ValueError(f"Shopify {entity} ingestion failed -- see task log above for details")
 
 
 def _extract_load_orders(data_interval_start: datetime, **_context) -> None:

@@ -88,6 +88,39 @@ class PipelineRunResult:
     def success(self) -> bool:
         return bool(self.results) and all(r.ok for r in self.results)
 
+    def summary_lines(self) -> list[str]:
+        """One line per entity result, plus an overall PASSED/FAILED line.
+
+        The single source of truth for "how do we describe a Shopify
+        ingestion run" -- shared by scripts/run_shopify_ingestion.py (the
+        CLI) and dags/wd_shopify_ingestion.py (the DAG), mirroring
+        ingestion.pipeline.PipelineResult.summary_lines() -- so neither
+        caller hand-rolls its own formatting that can drift from the other.
+        """
+        lines = [f"ingestion_run_id={self.ingestion_run_id}"]
+        for r in self.results:
+            status = "OK" if r.ok else "FAILED"
+            lines.append(
+                f"  {r.entity:<10} {status:<6} "
+                f"extracted={r.extracted_count} "
+                f"written={r.written_count} "
+                f"loaded={r.loaded_count} "
+                f"jsonl={r.jsonl_path}"
+            )
+            if r.error:
+                lines.append(f"    error: {r.error}")
+
+        if self.success:
+            lines.append("RESULT: PASSED")
+        else:
+            lines.append(
+                "RESULT: FAILED -- see error(s) above; local JSONL retained for troubleshooting"
+            )
+        return lines
+
+    def print_summary(self) -> None:
+        print("\n".join(self.summary_lines()))
+
 
 def new_run_id() -> str:
     return uuid.uuid4().hex

@@ -106,25 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         keep_jsonl=args.keep_jsonl,
     )
 
-    print(f"ingestion_run_id={result.ingestion_run_id}")
-    for entity_result in result.results:
-        status = "OK" if entity_result.ok else "FAILED"
-        print(
-            f"  {entity_result.entity:<10} {status:<6} "
-            f"extracted={entity_result.extracted_count} "
-            f"written={entity_result.written_count} "
-            f"loaded={entity_result.loaded_count} "
-            f"jsonl={entity_result.jsonl_path}"
-        )
-        if entity_result.error:
-            print(f"    error: {entity_result.error}")
-
-    if not result.success:
-        print("RESULT: FAILED -- see error(s) above; local JSONL retained for troubleshooting")
-        return 1
-
-    print("RESULT: PASSED")
-    return 0
+    result.print_summary()
+    return 0 if result.success else 1
 
 
 if __name__ == "__main__":
