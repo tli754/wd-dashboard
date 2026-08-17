@@ -25,6 +25,15 @@ dbt = [
 snowflake = [
     "snowflake-connector-python>=3.10",
 ]
+migrations = [
+    # Snowflake Labs' own migration tool -- applies versioned .sql files
+    # from migrations/ and tracks them in Snowflake's own
+    # METADATA.SCHEMACHANGE.CHANGE_HISTORY table. Kept separate from the
+    # `snowflake` extra above: that's the Python client library the
+    # pipeline imports at runtime, this is a CLI a developer runs by
+    # hand -- different concern, useful to install independently.
+    "schemachange>=4.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",

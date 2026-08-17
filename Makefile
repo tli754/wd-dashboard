@@ -1,4 +1,4 @@
-.PHONY: install pipeline test lint format docker-build docker-run
+.PHONY: install pipeline test lint format migrate docker-build docker-run
 
 install:
 	python3 -m venv .venv
@@ -16,6 +16,9 @@ lint:
 
 format:
 	black .
+
+migrate:
+	schemachange deploy
 
 docker-build:
 	docker compose build
