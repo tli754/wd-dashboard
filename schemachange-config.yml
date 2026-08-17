@@ -1,0 +1,4 @@
+config_version: 2
+root_folder: 'migrations'
+change_history_table: 'METADATA.SCHEMACHANGE.CHANGE_HISTORY'
+create_change_history_table: true
