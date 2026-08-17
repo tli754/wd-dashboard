@@ -36,7 +36,7 @@ what exists versus what's a placeholder.
 |---|---|---|
 | **Python** (`ingestion/`) | Read the four sample CSVs, type-convert, validate PKs/FKs/monetary values/order-total consistency, write clean output to `data/processed/`. | Implemented, tested. |
 | **Apache Airflow** (`dags/`) | Orchestrate the pipeline on a schedule: validate -> process -> load -> transform -> test. Business logic stays in `ingestion/`, not in the DAG. | DAG defined and import-safe; only the first two tasks do real work, the rest are explicit placeholders. |
-| **Snowflake** (`scripts/initialise_snowflake.sql`) | Future data warehouse: `RAW` (loaded as-is), `STAGING`/`ANALYTICS` (built by dbt), `REPORTING` (dbt marts for Power BI). | DDL prepared, not executed. No account configured. |
+| **Snowflake** (`migrations/`, applied via `schemachange deploy`) | Future data warehouse: `RAW` (loaded as-is), `STAGING`/`ANALYTICS` (built by dbt), `REPORTING` (dbt marts for Power BI). | DDL prepared, not executed. No account configured. |
 | **dbt** (`dbt/wd_analytics/`) | Transform RAW into a dimensional model: staging views, `dim_*`/`fct_*` tables, `mart_*` reporting tables. | Models written and self-consistent; not yet run (nothing to run against). |
 | **Power BI** (`powerbi/`) | Reporting layer: star-schema semantic model over the dbt marts, DAX measures, dashboards. | Documented only (`data_model.md`, `measures.md`); no `.pbix` file. |
 
@@ -47,51 +47,61 @@ shape always means changing code in that owner, never anywhere else.
 
 | Schema | Owner | How it's created/changed |
 |---|---|---|
-| `RAW` | `scripts/initialise_snowflake.sql` (manual, hand-run) | Idempotent `CREATE TABLE IF NOT EXISTS` blocks in that one file. |
+| `RAW` | `migrations/` (applied via `schemachange deploy`) | Versioned, idempotent `CREATE TABLE IF NOT EXISTS` files, tracked in Snowflake's own `METADATA.SCHEMACHANGE.CHANGE_HISTORY` table. |
 | `STAGING` / `ANALYTICS` / `REPORTING` | dbt (`dbt/wd_analytics/models/`) | Model SQL + `dbt_project.yml`'s `+materialized`/`+schema` config. |
 
-### RAW: hand-maintained DDL, Python never issues any
+### RAW: versioned migrations via schemachange, Python never issues any DDL
 
-`scripts/initialise_snowflake.sql` is the only place RAW DDL exists.
-Python (`ingestion/snowflake/loader.py`, `ingestion/snowflake_client.py`)
-never issues `CREATE`, `ALTER`, `DROP`, or `TRUNCATE` -- it only verifies
-a live table's contract (`verify_table_contract`, via
-`INFORMATION_SCHEMA.COLUMNS`) and then `PUT`/`COPY INTO`s data. This is a
-hard constraint enforced in code, not a style choice (see the Security
-notes in `docs/plans/shopify_ingestion.md`).
+`migrations/` (applied with `schemachange deploy`, config in
+`schemachange-config.yml`) is the only place RAW DDL exists. Python
+(`ingestion/snowflake/loader.py`, `ingestion/snowflake_client.py`) never
+issues `CREATE`, `ALTER`, `DROP`, or `TRUNCATE` -- it only verifies a
+live table's contract (`verify_table_contract`, via
+`INFORMATION_SCHEMA.COLUMNS`) and then `PUT`/`COPY INTO`s data. This is
+a hard constraint enforced in code, not a style choice (see the
+Security notes in `docs/plans/shopify_ingestion.md`).
+
+schemachange tracks which migration files have already been applied to
+a given account in `METADATA.SCHEMACHANGE.CHANGE_HISTORY` (created
+automatically on first `schemachange deploy`, since
+`schemachange-config.yml` sets `create_change_history_table: true`) --
+a real migration-history table, not the `IF NOT EXISTS`-only
+idempotency this project relied on before. `schemachange render
+migrations/<file>.sql` validates a migration's syntax/templating
+locally, with no Snowflake connection, before it's ever applied for
+real.
 
 The two Shopify RAW tables (`SHOPIFY_ORDERS`, `SHOPIFY_PRODUCTS`) don't
 mirror a CSV; their column contract is defined once, in
 `ingestion/snowflake/loader.py::ENTITY_TARGETS`/`_expected_columns`, and
-`scripts/initialise_snowflake.sql`'s DDL must match it exactly (column
-name, Snowflake `DATA_TYPE`, and `INGESTED_AT`'s column default) --
-`verify_table_contract` checks that contract at runtime before every
-load, and raises a clear `TableContractError` rather than loading
-against a table it doesn't recognise.
+`migrations/V1.0.0__init_wd_analytics.sql`'s DDL must match it exactly
+(column name, Snowflake `DATA_TYPE`, and `INGESTED_AT`'s column
+default) -- `verify_table_contract` checks that contract at runtime
+before every load, and raises a clear `TableContractError` rather than
+loading against a table it doesn't recognise.
 
 **To evolve RAW:**
 
-- **New table**: add a `CREATE TABLE IF NOT EXISTS` block to
-  `scripts/initialise_snowflake.sql`. Safe to re-run the whole file --
-  every existing statement is already idempotent.
+- **New table**: add a new versioned file, e.g.
+  `migrations/V1.1.0__add_<table>.sql`, with a
+  `CREATE TABLE IF NOT EXISTS` block. Never edit an already-applied
+  migration file -- schemachange checksums each one it's applied and
+  will refuse to re-run a changed file.
 - **New column on an existing table**: `CREATE TABLE IF NOT EXISTS` does
-  not alter an existing table. Add an explicit
-  `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...` statement to the same
-  file, and update the matching entity's expected-column contract in
+  not alter an existing table. Add a new versioned file with an
+  explicit `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...` statement,
+  and update the matching entity's expected-column contract in
   `ingestion/snowflake/loader.py` if the new column should actually be
   populated (an extra live column the contract doesn't expect is
   silently ignored, not flagged, so adding one is safe but inert until
   both sides agree on it).
-- **Renaming, dropping, or narrowing a column's type**: don't script this
-  as idempotent DDL. It's destructive against real loaded data -- run it
-  by hand, once, reviewed, outside the automated init script, the same
-  way the pipeline itself is barred from any destructive SQL.
-- There's no migration-history tool here (no Flyway/schemachange/
-  dbt-migrate) -- `scripts/initialise_snowflake.sql` is simultaneously
-  "init" and "every RAW DDL change ever made," kept safe only by
-  `IF NOT EXISTS` idempotency. That's adequate at this table count; it
-  doesn't track *when* a statement was actually applied to a given
-  account, and it can't express anything non-additive.
+- **Renaming, dropping, or narrowing a column's type**: don't put this
+  in an automatically-applied migration file. It's destructive against
+  real loaded data -- run it by hand, once, reviewed, the same way the
+  pipeline itself is barred from any destructive SQL.
+- No CI runs `schemachange deploy` yet (this repo has no CI/CD at all)
+  -- it's a manually-run command (`make migrate` / `schemachange
+  deploy`), same posture as everything else Snowflake-related here.
 
 ### STAGING / ANALYTICS / REPORTING: dbt owns the migration
 
