@@ -39,6 +39,11 @@ Optional extras (`pip install -e ".[airflow]"` / `".[snowflake]"` /
   against tables `scripts/initialise_snowflake.sql` already created.
   Treat this as a hard constraint, not a style choice, when touching
   that path.
+- **Every Snowflake schema has exactly one owner**: `RAW` is
+  `scripts/initialise_snowflake.sql` (hand-run DDL); `STAGING`/
+  `ANALYTICS`/`REPORTING` are dbt's (`dbt build`). See
+  "Snowflake schema ownership and evolution" in `docs/architecture.md`
+  before adding or changing any table/column.
 - **Only run tests that cover the change.** Don't run the full suite
   reflexively after every edit. Docs/config-only changes (e.g. a
   `pyproject.toml` dependency line, a `.md` file) aren't verified by
