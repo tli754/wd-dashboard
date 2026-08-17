@@ -24,7 +24,7 @@ relationships are needed for this model.
 
 - **Grain**: one row per order line item (`order_item_id`). This matches
   the dbt fact model at
-  `dbt/wd_analytics/models/marts/facts/fct_order_items.sql`.
+  `dbt/models/marts/facts/fct_order_items.sql`.
 - **Primary key**: `order_item_id`.
 - **Foreign keys**: `date_key` -> `dim_date`, `customer_id` -> `dim_customers`,
   `product_id` -> `dim_products`.

@@ -16,6 +16,6 @@ once Snowflake is populated.
 
 Power BI would connect to Snowflake's `WD_ANALYTICS.ANALYTICS` and
 `WD_ANALYTICS.REPORTING` schemas -- the dimension/fact tables and
-pre-aggregated marts that dbt builds (see `dbt/wd_analytics/models/marts`).
+pre-aggregated marts that dbt builds (see `dbt/models/marts`).
 It does not read `RAW` or `STAGING` directly, and it does not read the
 sample CSVs.

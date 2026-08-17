@@ -85,7 +85,7 @@ def _run_dbt_models() -> None:
     """Placeholder: future `dbt run` invocation against Snowflake."""
     raise AirflowSkipException(
         "run_dbt_models is a future integration placeholder; "
-        "see dbt/wd_analytics for the starter models this will run."
+        "see dbt for the starter models this will run."
     )
 
 
@@ -93,7 +93,7 @@ def _run_dbt_tests() -> None:
     """Placeholder: future `dbt test` invocation against Snowflake."""
     raise AirflowSkipException(
         "run_dbt_tests is a future integration placeholder; "
-        "see dbt/wd_analytics/models/**/*.yml for the starter schema tests."
+        "see dbt/models/**/*.yml for the starter schema tests."
     )
 
 

@@ -35,7 +35,7 @@ Sample CSV / future ecommerce APIs
 | Python (`ingestion/`) | Read, type-convert, and validate the raw extracts. |
 | Apache Airflow (`dags/`) | Schedule and orchestrate the pipeline stages. |
 | Snowflake (`migrations/`, via `schemachange`) | Data warehouse: RAW / STAGING / ANALYTICS / REPORTING. |
-| dbt (`dbt/wd_analytics/`) | Transform RAW into staging views, then a dimensional model and reporting marts. |
+| dbt (`dbt/`) | Transform RAW into staging views, then a dimensional model and reporting marts. |
 | Power BI (`powerbi/`) | Star-schema semantic model and dashboards over the dbt marts. |
 
 See [`docs/architecture.md`](docs/architecture.md) for the full breakdown
@@ -126,7 +126,7 @@ variables, idempotency model, security notes, and current limitations.
    `scripts/run_shopify_ingestion.py` is already wired into
    [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py) as a
    daily Airflow DAG.
-3. **dbt**: point `dbt/wd_analytics` at that Snowflake account and run
+3. **dbt**: point the `dbt/` project at that Snowflake account and run
    `dbt run` / `dbt test` to build the staging views, dimensional model,
    and reporting marts over both the CSV-derived RAW tables and the
    Shopify RAW tables.

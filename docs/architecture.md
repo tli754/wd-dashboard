@@ -37,7 +37,7 @@ what exists versus what's a placeholder.
 | **Python** (`ingestion/`) | Read the four sample CSVs, type-convert, validate PKs/FKs/monetary values/order-total consistency, write clean output to `data/processed/`. | Implemented, tested. |
 | **Apache Airflow** (`dags/`) | Orchestrate the pipeline on a schedule: validate -> process -> load -> transform -> test. Business logic stays in `ingestion/`, not in the DAG. | DAG defined and import-safe; only the first two tasks do real work, the rest are explicit placeholders. |
 | **Snowflake** (`migrations/`, applied via `schemachange deploy`) | Future data warehouse: `RAW` (loaded as-is), `STAGING`/`ANALYTICS` (built by dbt), `REPORTING` (dbt marts for Power BI). | DDL prepared, not executed. No account configured. |
-| **dbt** (`dbt/wd_analytics/`) | Transform RAW into a dimensional model: staging views, `dim_*`/`fct_*` tables, `mart_*` reporting tables. | Models written and self-consistent; not yet run (nothing to run against). |
+| **dbt** (`dbt/`) | Transform RAW into a dimensional model: staging views, `dim_*`/`fct_*` tables, `mart_*` reporting tables. | Models written and self-consistent; not yet run (nothing to run against). |
 | **Power BI** (`powerbi/`) | Reporting layer: star-schema semantic model over the dbt marts, DAX measures, dashboards. | Documented only (`data_model.md`, `measures.md`); no `.pbix` file. |
 
 ## Snowflake schema ownership and evolution
@@ -48,7 +48,7 @@ shape always means changing code in that owner, never anywhere else.
 | Schema | Owner | How it's created/changed |
 |---|---|---|
 | `RAW` | `migrations/` (applied via `schemachange deploy`) | Versioned, idempotent `CREATE TABLE IF NOT EXISTS` files, tracked in Snowflake's own `METADATA.SCHEMACHANGE.CHANGE_HISTORY` table. |
-| `STAGING` / `ANALYTICS` / `REPORTING` | dbt (`dbt/wd_analytics/models/`) | Model SQL + `dbt_project.yml`'s `+materialized`/`+schema` config. |
+| `STAGING` / `ANALYTICS` / `REPORTING` | dbt (`dbt/models/`) | Model SQL + `dbt_project.yml`'s `+materialized`/`+schema` config. |
 
 ### RAW: versioned migrations via schemachange, Python never issues any DDL
 
@@ -107,7 +107,7 @@ loading against a table it doesn't recognise.
 ### STAGING / ANALYTICS / REPORTING: dbt owns the migration
 
 Nothing here is edited by hand. Change a model's SQL under
-`dbt/wd_analytics/models/`, then run:
+`dbt/models/`, then run:
 
 ```bash
 dbt build

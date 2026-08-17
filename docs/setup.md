@@ -165,7 +165,7 @@ Once `RAW` is populated:
 
 ```bash
 pip install -e ".[dbt]"
-cd dbt/wd_analytics
+cd dbt
 cp profiles.yml.example ~/.dbt/profiles.yml   # then fill in real values
 dbt run
 dbt test

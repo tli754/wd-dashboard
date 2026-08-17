@@ -84,7 +84,7 @@ DIVIDE ( [Returning Customer Count], [Customer Count] )
   completed order count at query time (> 1 completed order), rather than
   from a stored flag, so it responds correctly to date/region/category
   filters. This mirrors `is_returning_customer` in
-  `dbt/wd_analytics/models/marts/reporting/mart_customer_summary.sql`,
+  `dbt/models/marts/reporting/mart_customer_summary.sql`,
   which uses the same > 1 rule for the whole-history case.
 - `Customer Count` is intentionally *not* filtered to completed orders --
   it counts every customer in `dim_customers`, matching how a
