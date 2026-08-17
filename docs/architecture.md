@@ -48,6 +48,7 @@ shape always means changing code in that owner, never anywhere else.
 | Schema | Owner | How it's created/changed |
 |---|---|---|
 | `RAW` | `migrations/` (applied via `schemachange deploy`) | Versioned, idempotent `CREATE TABLE IF NOT EXISTS` files, tracked in Snowflake's own `METADATA.SCHEMACHANGE.CHANGE_HISTORY` table. |
+| `METADATA` | `migrations/` (applied via `schemachange deploy`) | Same mechanism as `RAW` -- pipeline bookkeeping (e.g. `INGESTION_WATERMARKS`), kept separate from `RAW`'s pure mirrored-source-data role. |
 | `STAGING` / `ANALYTICS` / `REPORTING` | dbt (`dbt/models/`) | Model SQL + `dbt_project.yml`'s `+materialized`/`+schema` config. |
 
 ### RAW: versioned migrations via schemachange, Python never issues any DDL
