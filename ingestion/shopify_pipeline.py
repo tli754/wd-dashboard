@@ -258,7 +258,6 @@ def _run_entity(
                 expected_record_count=batch.record_count,
             )
             result.loaded_count = load_result.rows_loaded
-            result.ok = not issues
 
             if clean:
                 new_watermark = max(clean, key=lambda r: parse_timestamp(r["source_updated_at"]))[
@@ -267,6 +266,8 @@ def _run_entity(
                 advance_watermark(
                     conn, entity=entity, shop_domain=client.store_domain, new_value=new_watermark
                 )
+
+            result.ok = not issues
 
     except TruncatedConnectionError as exc:
         result.error = f"pagination truncated: {exc}"

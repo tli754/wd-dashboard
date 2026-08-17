@@ -587,3 +587,47 @@ def test_zero_records_is_a_success_that_does_not_advance_watermark(
 
     assert result.success is True
     assert result.results[0].loaded_count == 0
+
+
+def test_advance_watermark_failure_after_successful_load_reports_entity_as_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        return None
+
+    def failing_advance_watermark(conn, *, entity, shop_domain, new_value):
+        raise RuntimeError("transient Snowflake error writing INGESTION_WATERMARKS")
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(
+            entity=entity, table_fqn="x", rows_loaded=expected_record_count, stage_path="x"
+        )
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", failing_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=_StubShopifyClient(),
+        snowflake_config=object(),
+        ingestion_run_id="wm500000wm500000",
+        base_tmp_dir=tmp_path,
+    )
+
+    assert result.success is False
+    entity_result = result.results[0]
+    assert entity_result.ok is False
+    assert "transient Snowflake error writing INGESTION_WATERMARKS" in entity_result.error
