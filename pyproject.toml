@@ -13,6 +13,11 @@ dependencies = [
 [project.optional-dependencies]
 airflow = [
     "apache-airflow>=2.8,<3",
+    # Only needed to point Airflow's own metadata DB at Postgres instead
+    # of the SQLite default `airflow standalone` uses -- pulls in the
+    # psycopg2 driver a postgresql+psycopg2:// SQL_ALCHEMY_CONN needs.
+    # See docs/setup.md "Airflow metadata DB (optional: Postgres)".
+    "apache-airflow-providers-postgres",
 ]
 dbt = [
     "dbt-snowflake>=1.7",

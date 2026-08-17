@@ -78,6 +78,33 @@ run/validate them.
   run (see [Shopify ingestion](#shopify-ingestion) below); they still
   import without them.
 
+### Airflow metadata DB (optional: Postgres)
+
+`airflow standalone` defaults to SQLite, which forces the single-threaded
+`SequentialExecutor` -- fine for importing/browsing the DAGs above, too
+slow once tasks should run in parallel (e.g. `wd_shopify_ingestion`'s two
+entity tasks). To point Airflow at Postgres instead:
+
+Requires a reachable Postgres instance -- these commands assume the
+shared dev instance most local projects on this box use
+(`/srv/infra`'s `docker-compose.tao.yml`, `postgres`/`postgres` on
+`localhost:5432`); adjust host/user/password for a different instance.
+Not something this repo provisions itself -- Airflow's metadata DB is
+pure dev-local plumbing, out of scope for `docker-compose.yml` here.
+
+```bash
+# One-off: create a database dedicated to this project's Airflow, so its
+# tables don't collide with anything else on a shared Postgres instance.
+PGPASSWORD=postgres createdb -h localhost -U postgres wd_dashboard_airflow
+
+export AIRFLOW_HOME=$(pwd)/.airflow_home
+export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN="postgresql+psycopg2://postgres:postgres@localhost:5432/wd_dashboard_airflow"
+export AIRFLOW__CORE__EXECUTOR=LocalExecutor
+
+airflow db migrate      # one-off: create Airflow's schema in the new database
+airflow standalone
+```
+
 ## Shopify ingestion
 
 The first real ingestion pipeline (as opposed to the sample-CSV path
