@@ -67,9 +67,9 @@ automatically on first `schemachange deploy`, since
 `schemachange-config.yml` sets `create_change_history_table: true`) --
 a real migration-history table, not the `IF NOT EXISTS`-only
 idempotency this project relied on before. `schemachange render
-migrations/<file>.sql` validates a migration's syntax/templating
-locally, with no Snowflake connection, before it's ever applied for
-real.
+migrations/<file>.sql` validates a migration's Jinja templating and
+that schemachange can read it, with no Snowflake connection -- it does
+not parse the SQL itself; only a real `schemachange deploy` does that.
 
 The two Shopify RAW tables (`SHOPIFY_ORDERS`, `SHOPIFY_PRODUCTS`) don't
 mirror a CSV; their column contract is defined once, in
@@ -85,8 +85,9 @@ loading against a table it doesn't recognise.
 - **New table**: add a new versioned file, e.g.
   `migrations/V1.1.0__add_<table>.sql`, with a
   `CREATE TABLE IF NOT EXISTS` block. Never edit an already-applied
-  migration file -- schemachange checksums each one it's applied and
-  will refuse to re-run a changed file.
+  migration file -- schemachange checksums each one it's applied, and
+  will skip a changed file and log that its checksum has drifted,
+  rather than re-running it.
 - **New column on an existing table**: `CREATE TABLE IF NOT EXISTS` does
   not alter an existing table. Add a new versioned file with an
   explicit `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...` statement,

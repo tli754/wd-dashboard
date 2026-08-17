@@ -11,7 +11,7 @@
 --
 -- Layout:
 --   WD_ANALYTICS
---   +-- RAW         hand-maintained tables (this migrations/ folder)
+--   +-- RAW         versioned migration tables (this migrations/ folder)
 --   +-- STAGING      dbt staging views (see dbt/wd_analytics/models/staging)
 --   +-- ANALYTICS    dbt dimension/fact tables (marts/dimensions, marts/facts)
 --   +-- REPORTING    dbt pre-aggregated marts for Power BI (marts/reporting)

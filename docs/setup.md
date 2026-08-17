@@ -140,12 +140,21 @@ account is available:
    `.env`, fill in real values, never commit it) -- then export them as
    real shell env vars (schemachange reads `SNOWFLAKE_ACCOUNT`/`USER`/
    `PASSWORD`/`ROLE`/`WAREHOUSE`/`DATABASE` directly from the
-   environment, not from `.env`, same as the `airflow` CLI does not).
+   environment, not from `.env` -- the same caveat that already applies
+   to the `airflow` CLI). For the very first run on a fresh account,
+   leave `SNOWFLAKE_DATABASE`/`SNOWFLAKE_WAREHOUSE` unset (or point them
+   at an existing database/warehouse) -- `WD_ANALYTICS`/`WD_ANALYTICS_WH`
+   don't exist yet, and the connector resolves both at connect time, so
+   setting them to not-yet-created objects fails the connection before
+   any DDL runs. `SNOWFLAKE_ACCOUNT`/`USER`/`PASSWORD`/`ROLE` are the
+   only ones actually required to bootstrap.
 2. Run `pip install -e ".[migrations]"`, then `make migrate` (or
    `schemachange deploy`) to create the `WD_ANALYTICS` database, its
    four schemas, a warehouse, and the `SHOPIFY_ORDERS`/
    `SHOPIFY_PRODUCTS` RAW tables. schemachange tracks what's been
-   applied in `METADATA.SCHEMACHANGE.CHANGE_HISTORY`.
+   applied in `METADATA.SCHEMACHANGE.CHANGE_HISTORY`. Set
+   `SNOWFLAKE_DATABASE`/`SNOWFLAKE_WAREHOUSE` afterward, for dbt and the
+   ingestion pipeline.
 3. Load `data/processed/*.csv` into Snowflake: not implemented yet --
    see `load_snowflake_raw` in the DAG. (There's no RAW table for it to
    load into either, until a migration adds one.)

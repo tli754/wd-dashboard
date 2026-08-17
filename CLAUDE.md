@@ -12,11 +12,12 @@ make install   # venv + editable install with [dev] extras
 make test      # pytest
 make lint      # ruff check .
 make format    # black .
+make migrate   # schemachange deploy
 ```
 
 Optional extras (`pip install -e ".[airflow]"` / `".[snowflake]"` /
-`".[dbt]"`) are only needed for the future-integration stages -- see
-`docs/setup.md`.
+`".[dbt]"` / `".[migrations]"`) are only needed for the
+future-integration stages -- see `docs/setup.md`.
 
 ## Conventions
 
