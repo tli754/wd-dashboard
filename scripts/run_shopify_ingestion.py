@@ -78,8 +78,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="ISO8601_TIMESTAMP",
         help="Only extract records updated after this timezone-aware ISO-8601 "
-        "timestamp (e.g. 2026-08-01T00:00:00Z). Omit to extract everything the "
-        "app can see.",
+        "timestamp (e.g. 2026-08-01T00:00:00Z), overriding the persisted "
+        "watermark. Omit to resolve it from that watermark instead; a --dry-run "
+        "(which never opens a Snowflake connection to read one) or a first-ever "
+        "run with no stored watermark extracts everything the app can see.",
     )
     parser.add_argument(
         "--dry-run",

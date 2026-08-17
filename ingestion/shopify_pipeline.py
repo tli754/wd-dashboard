@@ -259,7 +259,7 @@ def _run_entity(
             )
             result.loaded_count = load_result.rows_loaded
 
-            if clean:
+            if clean and not issues:
                 new_watermark = max(clean, key=lambda r: parse_timestamp(r["source_updated_at"]))[
                     "source_updated_at"
                 ]

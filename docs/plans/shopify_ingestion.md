@@ -130,18 +130,18 @@ python scripts/run_shopify_ingestion.py \
     --updated-since 2026-08-13T00:00:00Z
 ```
 
-Omit `--updated-since` to extract everything the app can see (subject to
-the order-history limitation below) -- useful for products (no history
-limit) but expensive for orders on a large, long-lived store.
+Omit `--updated-since` to resolve it from the persisted watermark
+instead (see **Incremental watermark** below). A `--dry-run` (which never
+opens a Snowflake connection to read one) or a first-ever run with no
+stored watermark extracts everything the app can see, subject to the
+order-history limitation below -- useful for products (no history limit)
+but expensive for orders on a large, long-lived store.
 
 **One entity only:**
 
 ```bash
 python scripts/run_shopify_ingestion.py --entities products --updated-since 2026-08-01T00:00:00Z
 ```
-
-There is no persisted watermark yet -- the caller supplies
-`--updated-since` every run. See **Next step** below.
 
 ## Temporary-file behaviour
 

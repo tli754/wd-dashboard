@@ -521,18 +521,24 @@ def test_load_failure_does_not_advance_watermark(
     def fake_snowflake_connection(config=None):
         yield object()
 
+    advanced: list[dict[str, Any]] = []
+
     def fake_read_watermark(conn, *, entity, shop_domain):
         return None
 
-    def boom_advance_watermark(*a, **k):
-        raise AssertionError("advance_watermark must not be called after a failed load")
+    # Recorded rather than raised: an AssertionError here would be swallowed by
+    # _run_entity's per-entity `except Exception` and would itself produce the
+    # failed run this test asserts, so a wrongly-called advance_watermark would
+    # go undetected.
+    def recording_advance_watermark(conn, *, entity, shop_domain, new_value):
+        advanced.append({"entity": entity, "shop_domain": shop_domain, "new_value": new_value})
 
     def failing_loader(*a, **k):
         raise RuntimeError("Snowflake unreachable")
 
     monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
     monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
-    monkeypatch.setattr(pipeline_module, "advance_watermark", boom_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", recording_advance_watermark)
     monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", failing_loader)
 
     result = run_shopify_ingestion(
@@ -547,6 +553,70 @@ def test_load_failure_does_not_advance_watermark(
     )
 
     assert result.success is False
+    assert advanced == []
+
+
+def test_partial_validation_failure_with_successful_load_does_not_advance_watermark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dropped record must never let the watermark skip past it.
+
+    Even though the clean subset loads successfully, validation dropped a
+    record here -- so the watermark must stay exactly where it was, letting
+    the next run re-extract (and re-load) this window's clean records too.
+    """
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_snowflake_connection(config=None):
+        yield object()
+
+    advanced: list[dict[str, Any]] = []
+
+    def fake_read_watermark(conn, *, entity, shop_domain):
+        return None
+
+    def recording_advance_watermark(conn, *, entity, shop_domain, new_value):
+        advanced.append({"entity": entity, "shop_domain": shop_domain, "new_value": new_value})
+
+    def fake_load_jsonl_to_snowflake(
+        conn, *, entity, jsonl_path, shop_domain, ingestion_run_id, expected_record_count
+    ):
+        return LoadResult(
+            entity=entity, table_fqn="x", rows_loaded=expected_record_count, stage_path="x"
+        )
+
+    monkeypatch.setattr(pipeline_module, "snowflake_connection", fake_snowflake_connection)
+    monkeypatch.setattr(pipeline_module, "read_watermark", fake_read_watermark)
+    monkeypatch.setattr(pipeline_module, "advance_watermark", recording_advance_watermark)
+    monkeypatch.setattr(pipeline_module, "load_jsonl_to_snowflake", fake_load_jsonl_to_snowflake)
+
+    class _PartiallyInvalidClient:
+        store_domain = "shop.myshopify.com"
+
+        def execute(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+            if "orders(" in query:
+                return ORDER_PAGE_WITH_ONE_BAD_RECORD
+            return PRODUCT_PAGE
+
+    result = run_shopify_ingestion(
+        entities=["orders"],
+        updated_since=None,
+        dry_run=False,
+        keep_jsonl=False,
+        shopify_client=_PartiallyInvalidClient(),
+        snowflake_config=object(),
+        ingestion_run_id="wm600000wm600000",
+        base_tmp_dir=tmp_path,
+    )
+
+    entity_result = result.results[0]
+    # The clean record still loaded successfully...
+    assert entity_result.loaded_count == 1
+    # ...but the entity is not-ok (a record was dropped) and the watermark
+    # must not have advanced at all.
+    assert entity_result.ok is False
+    assert advanced == []
 
 
 def test_zero_records_is_a_success_that_does_not_advance_watermark(
