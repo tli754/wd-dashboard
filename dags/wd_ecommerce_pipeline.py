@@ -71,8 +71,9 @@ def _load_snowflake_raw() -> None:
     """Placeholder: future Snowflake RAW-layer load.
 
     Intentionally not implemented. Skips rather than pretending data was
-    loaded -- see scripts/initialise_snowflake.sql for the target schema
-    and docs/setup.md for the planned integration steps.
+    loaded -- see docs/architecture.md for how a migration under
+    migrations/ would add the target RAW table(s), and docs/setup.md
+    for the planned integration steps.
     """
     raise AirflowSkipException(
         "load_snowflake_raw is a future integration placeholder; "

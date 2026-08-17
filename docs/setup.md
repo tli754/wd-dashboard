@@ -132,16 +132,23 @@ python scripts/run_shopify_ingestion.py \
 
 ## Snowflake (future integration)
 
-`scripts/initialise_snowflake.sql` is prepared but **not executed** by
-anything in this repository. Once a real Snowflake account is available:
+`migrations/V1.0.0__init_wd_analytics.sql` is prepared but **not
+executed** by anything in this repository. Once a real Snowflake
+account is available:
 
-1. Run `scripts/initialise_snowflake.sql` (via SnowSQL, the Snowflake UI,
-   or a migration tool) to create the `WD_ANALYTICS` database, its four
-   schemas, a warehouse, and the empty `RAW` tables.
-2. Load `data/processed/*.csv` into the `RAW` tables (e.g. `PUT` +
-   `COPY INTO`, or a Snowflake stage). This load step is not implemented
-   yet -- see `load_snowflake_raw` in the DAG.
-3. Set the `SNOWFLAKE_*` variables from `.env.example` (copy it to `.env`,
+1. Set the `SNOWFLAKE_*` variables from `.env.example` (copy it to
+   `.env`, fill in real values, never commit it) -- then export them as
+   real shell env vars (schemachange reads `SNOWFLAKE_ACCOUNT`/`USER`/
+   `PASSWORD`/`ROLE`/`WAREHOUSE`/`DATABASE` directly from the
+   environment, not from `.env`, same as the `airflow` CLI does not).
+2. Run `pip install -e ".[migrations]"`, then `make migrate` (or
+   `schemachange deploy`) to create the `WD_ANALYTICS` database, its
+   four schemas, a warehouse, and the `SHOPIFY_ORDERS`/
+   `SHOPIFY_PRODUCTS` RAW tables. schemachange tracks what's been
+   applied in `METADATA.SCHEMACHANGE.CHANGE_HISTORY`.
+3. Load `data/processed/*.csv` into Snowflake: not implemented yet --
+   see `load_snowflake_raw` in the DAG. (There's no RAW table for it to
+   load into either, until a migration adds one.)
    fill in real values, never commit it).
 
 ## dbt (future integration)

@@ -1,8 +1,10 @@
 # Data dictionary
 
 Source: `data/sample/*.csv`. These are the same columns validated by
-`ingestion/config.py:REQUIRED_COLUMNS` and loaded into Snowflake `RAW` by
-`scripts/initialise_snowflake.sql`.
+`ingestion/config.py:REQUIRED_COLUMNS`. Not loaded into Snowflake yet --
+`load_snowflake_raw` in `dags/wd_ecommerce_pipeline.py` is still a
+placeholder, and no RAW table exists for this CSV data until a
+migration under `migrations/` adds one (see `docs/architecture.md`).
 
 ## customers.csv
 

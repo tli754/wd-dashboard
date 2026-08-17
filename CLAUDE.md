@@ -36,14 +36,14 @@ Optional extras (`pip install -e ".[airflow]"` / `".[snowflake]"` /
   `ALTER`, `DROP`, `TRUNCATE`, or `FORCE=TRUE` in
   `ingestion/snowflake/loader.py` or `ingestion/shopify_pipeline.py` --
   this pipeline only ever `PUT`s, `COPY INTO`s, and reads row counts
-  against tables `scripts/initialise_snowflake.sql` already created.
+  against tables `migrations/` (applied via `schemachange deploy`) already created.
   Treat this as a hard constraint, not a style choice, when touching
   that path.
 - **Every Snowflake schema has exactly one owner**: `RAW` is
-  `scripts/initialise_snowflake.sql` (hand-run DDL); `STAGING`/
-  `ANALYTICS`/`REPORTING` are dbt's (`dbt build`). See
-  "Snowflake schema ownership and evolution" in `docs/architecture.md`
-  before adding or changing any table/column.
+  `migrations/` (versioned files, applied via `schemachange deploy` /
+  `make migrate`); `STAGING`/`ANALYTICS`/`REPORTING` are dbt's
+  (`dbt build`). See "Snowflake schema ownership and evolution" in
+  `docs/architecture.md` before adding or changing any table/column.
 - **Only run tests that cover the change.** Don't run the full suite
   reflexively after every edit. Docs/config-only changes (e.g. a
   `pyproject.toml` dependency line, a `.md` file) aren't verified by

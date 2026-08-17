@@ -1,10 +1,12 @@
 version: 2
 
 # RAW-layer Snowflake tables. These do not exist yet in this sample-data
-# phase -- they correspond 1:1 to scripts/initialise_snowflake.sql and to
-# the four CSVs in data/sample/. Staging models reference them via
-# source('wd_raw', <name>) so the lineage is explicit once the Snowflake
-# load stage is implemented.
+# phase -- no migration under migrations/ creates them yet (only the
+# Shopify RAW tables have a real loader so far; see
+# docs/architecture.md). This file documents the four CSVs in
+# data/sample/ as the intended future source. Staging models reference
+# them via source('wd_raw', <name>) so the lineage is explicit once the
+# Snowflake load stage and its migration both exist.
 sources:
   - name: wd_raw
     description: >

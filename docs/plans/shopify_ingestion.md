@@ -4,8 +4,9 @@ The first real (non-sample) ingestion pipeline: pulls orders and products
 from a store's Shopify Admin GraphQL API and loads them into the
 already-existing `WD_ANALYTICS.RAW.SHOPIFY_ORDERS` /
 `WD_ANALYTICS.RAW.SHOPIFY_PRODUCTS` tables (created by
-`scripts/initialise_snowflake.sql`; this pipeline never creates, alters,
-drops, or truncates them).
+`migrations/V1.0.0__init_wd_analytics.sql`, applied via
+`schemachange deploy`; this pipeline never creates, alters, drops, or
+truncates them).
 
 ## Flow
 

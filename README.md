@@ -34,7 +34,7 @@ Sample CSV / future ecommerce APIs
 |---|---|
 | Python (`ingestion/`) | Read, type-convert, and validate the raw extracts. |
 | Apache Airflow (`dags/`) | Schedule and orchestrate the pipeline stages. |
-| Snowflake (`scripts/initialise_snowflake.sql`) | Data warehouse: RAW / STAGING / ANALYTICS / REPORTING. |
+| Snowflake (`migrations/`, via `schemachange`) | Data warehouse: RAW / STAGING / ANALYTICS / REPORTING. |
 | dbt (`dbt/wd_analytics/`) | Transform RAW into staging views, then a dimensional model and reporting marts. |
 | Power BI (`powerbi/`) | Star-schema semantic model and dashboards over the dbt marts. |
 
@@ -112,12 +112,13 @@ variables, idempotency model, security notes, and current limitations.
 
 ## Planned next stages
 
-1. **Snowflake**: execute `scripts/initialise_snowflake.sql` against a
-   real account, then load `data/processed/*.csv` into `RAW` (separate
-   from, and not required by, the Shopify ingestion above). The script
-   creates every RAW table, including `SHOPIFY_ORDERS`/
+1. **Snowflake**: run `schemachange deploy` (`make migrate`) against a
+   real account to create `WD_ANALYTICS.RAW.SHOPIFY_ORDERS`/
    `SHOPIFY_PRODUCTS` -- the Shopify pipeline only ever loads into them,
-   never creates them.
+   never creates them. The four CSV-derived RAW tables aren't created
+   yet; nothing loads CSV data into Snowflake until `load_snowflake_raw`
+   in `dags/wd_ecommerce_pipeline.py` is implemented (see
+   `docs/architecture.md`).
 2. **Shopify ingestion**: persist a watermark so `--updated-since` is
    computed from the last successful run instead of Airflow's
    `data_interval_start` (see
