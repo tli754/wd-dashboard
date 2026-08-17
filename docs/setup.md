@@ -55,8 +55,8 @@ Builds the image from `Dockerfile` and runs
 
 ## Airflow (future integration)
 
-The DAG at `dags/wd_ecommerce_pipeline.py` is importable without any
-credentials -- it only requires `apache-airflow` to be installed:
+Both DAGs are importable without any credentials -- Airflow just needs
+to be installed:
 
 ```bash
 pip install -e ".[airflow]"
@@ -64,10 +64,19 @@ pip install -e ".[airflow]"
 
 Point `AIRFLOW_HOME` at a local directory and use the standard Airflow
 commands (`airflow standalone`, or `airflow dags list-import-errors`) to
-run/validate it. Only `validate_sample_files` and `process_sample_files`
-do real work; `load_snowflake_raw`, `run_dbt_models`, and `run_dbt_tests`
-are placeholders that skip with an explanatory message until Snowflake
-and dbt are wired up.
+run/validate them.
+
+- `dags/wd_ecommerce_pipeline.py` (`wd_ecommerce_sample_pipeline`): only
+  `validate_sample_files` and `process_sample_files` do real work;
+  `load_snowflake_raw`, `run_dbt_models`, and `run_dbt_tests` are
+  placeholders that skip with an explanatory message until Snowflake and
+  dbt are wired up.
+- `dags/wd_shopify_ingestion.py` (`wd_shopify_ingestion`): schedules the
+  real Shopify ingestion pipeline daily (`extract_load_orders`,
+  `extract_load_products`) -- these do real work, but need
+  `SHOPIFY_*`/`SNOWFLAKE_*` credentials in the environment to actually
+  run (see [Shopify ingestion](#shopify-ingestion) below); they still
+  import without them.
 
 ## Shopify ingestion
 
@@ -75,7 +84,7 @@ The first real ingestion pipeline (as opposed to the sample-CSV path
 above): extracts orders/products from the Shopify GraphQL Admin API and
 loads them into the already-existing `WD_ANALYTICS.RAW.SHOPIFY_ORDERS` /
 `SHOPIFY_PRODUCTS` tables. See
-[`docs/shopify_ingestion.md`](shopify_ingestion.md) for the full
+[`docs/shopify_ingestion.md`](plans/shopify_ingestion.md) for the full
 architecture, required Shopify custom-app scopes, environment variables,
 and security notes. Quick reference:
 

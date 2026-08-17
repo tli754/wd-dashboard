@@ -23,6 +23,7 @@ airflow.cfg
 airflow-webserver.pid
 logs/
 standalone_admin_password.txt
+.airflow_home/
 
 # dbt
 dbt/wd_analytics/target/

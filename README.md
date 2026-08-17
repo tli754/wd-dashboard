@@ -56,9 +56,13 @@ committed, but not connected to anything real:
   to run once a real Snowflake account exists, but haven't been executed.
 - The Power BI star schema and DAX measures are documented in
   [`powerbi/`](powerbi/), not built in a `.pbix` file.
-- The Airflow DAG is importable and its first two tasks run for real; the
-  Snowflake/dbt tasks are explicit placeholders (see
+- The sample-data DAG is importable and its first two tasks run for
+  real; the Snowflake/dbt tasks are explicit placeholders (see
   [`dags/wd_ecommerce_pipeline.py`](dags/wd_ecommerce_pipeline.py)).
+  A second DAG, [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py),
+  schedules the real Shopify ingestion pipeline daily -- it needs real
+  Shopify/Snowflake credentials to actually run, but imports cleanly
+  without them.
 
 ## Install dependencies
 
@@ -102,7 +106,7 @@ python scripts/run_shopify_ingestion.py \
     --dry-run --keep-jsonl
 ```
 
-See [`docs/shopify_ingestion.md`](docs/shopify_ingestion.md) for the
+See [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md) for the
 full architecture, required Shopify custom-app scopes, environment
 variables, idempotency model, security notes, and current limitations.
 
@@ -114,9 +118,12 @@ variables, idempotency model, security notes, and current limitations.
    `SHOPIFY_ORDERS`/`SHOPIFY_PRODUCTS` RAW tables already exist and
    aren't defined in this script).
 2. **Shopify ingestion**: persist a watermark so `--updated-since` is
-   computed automatically, then wire `scripts/run_shopify_ingestion.py`
-   into `dags/wd_ecommerce_pipeline.py` as a scheduled Airflow task (see
-   [`docs/shopify_ingestion.md`](docs/shopify_ingestion.md#next-step)).
+   computed from the last successful run instead of Airflow's
+   `data_interval_start` (see
+   [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md#next-step)).
+   `scripts/run_shopify_ingestion.py` is already wired into
+   [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py) as a
+   daily Airflow DAG.
 3. **dbt**: point `dbt/wd_analytics` at that Snowflake account and run
    `dbt run` / `dbt test` to build the staging views, dimensional model,
    and reporting marts over both the CSV-derived RAW tables and the
