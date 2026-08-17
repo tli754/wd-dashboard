@@ -1,12 +1,13 @@
 -- WD Dashboard: Snowflake initialisation script.
 --
--- FUTURE INTEGRATION -- NOT EXECUTED IN THE SAMPLE-DATA PHASE.
---
--- This script is prepared, not run, for now: this project currently uses
--- local CSV files only (see data/sample/), and no code here connects to a
--- real Snowflake account. Statements are all safe/idempotent
--- (`IF NOT EXISTS`) so this can be applied once real credentials and an
--- account are available, with no destructive commands and no secrets.
+-- This script itself is not run automatically by anything in this repo --
+-- it's applied by hand, once, against a real Snowflake account before the
+-- Shopify pipeline's first load. The CSV sample-data path (data/sample/)
+-- still doesn't need it or a real Snowflake account at all; the Shopify
+-- pipeline (ingestion/shopify_pipeline.py) does, and is the one pipeline
+-- here that actually connects to Snowflake for real. Statements are all
+-- safe/idempotent (`IF NOT EXISTS`), with no destructive commands and no
+-- secrets.
 --
 -- Layout:
 --   WD_ANALYTICS
@@ -79,4 +80,37 @@ create table if not exists wd_analytics.raw.order_items (
     unit_price     number(10, 2),
     line_discount  number(10, 2),
     line_total     number(10, 2)
+);
+
+-- ---------------------------------------------------------------------------
+-- Shopify RAW tables -- do NOT mirror a CSV; loaded by the real Shopify
+-- ingestion pipeline (ingestion/shopify_pipeline.py via
+-- ingestion/snowflake/loader.py, PUT + COPY INTO only). One row per
+-- Shopify order/product per load; PAYLOAD holds the raw GraphQL node,
+-- SOURCE_UPDATED_AT is Shopify's own updated_at, INGESTION_RUN_ID scopes
+-- each load for idempotency checks. This exact column contract (name,
+-- type, and INGESTED_AT's default) is verified at runtime by
+-- ingestion/snowflake/loader.py::verify_table_contract before every load
+-- -- keep the two in sync if either changes.
+--
+-- INGESTED_AT is Snowflake's own load time: its default is required
+-- because loader.py never supplies it from Python.
+-- ---------------------------------------------------------------------------
+
+create table if not exists wd_analytics.raw.shopify_orders (
+    shopify_order_id   varchar,
+    shop_domain        varchar,
+    source_updated_at  timestamp_tz,
+    payload            variant,
+    ingestion_run_id   varchar,
+    ingested_at        timestamp_tz default current_timestamp()
+);
+
+create table if not exists wd_analytics.raw.shopify_products (
+    shopify_product_id  varchar,
+    shop_domain         varchar,
+    source_updated_at   timestamp_tz,
+    payload             variant,
+    ingestion_run_id    varchar,
+    ingested_at         timestamp_tz default current_timestamp()
 );

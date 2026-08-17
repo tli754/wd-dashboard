@@ -113,10 +113,11 @@ variables, idempotency model, security notes, and current limitations.
 ## Planned next stages
 
 1. **Snowflake**: execute `scripts/initialise_snowflake.sql` against a
-   real account and load `data/processed/*.csv` into `RAW` (separate
-   from, and not required by, the Shopify ingestion above -- the
-   `SHOPIFY_ORDERS`/`SHOPIFY_PRODUCTS` RAW tables already exist and
-   aren't defined in this script).
+   real account, then load `data/processed/*.csv` into `RAW` (separate
+   from, and not required by, the Shopify ingestion above). The script
+   creates every RAW table, including `SHOPIFY_ORDERS`/
+   `SHOPIFY_PRODUCTS` -- the Shopify pipeline only ever loads into them,
+   never creates them.
 2. **Shopify ingestion**: persist a watermark so `--updated-since` is
    computed from the last successful run instead of Airflow's
    `data_interval_start` (see
