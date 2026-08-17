@@ -149,7 +149,6 @@ account is available:
 3. Load `data/processed/*.csv` into Snowflake: not implemented yet --
    see `load_snowflake_raw` in the DAG. (There's no RAW table for it to
    load into either, until a migration adds one.)
-   fill in real values, never commit it).
 
 ## dbt (future integration)
 
