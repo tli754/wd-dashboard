@@ -1,16 +1,20 @@
 # Power BI starter measures (proposed)
 
-Status: **proposed DAX only** -- these have not been created in a `.pbix`
-file. They are written against the star schema in `data_model.md`
-(`fct_order_items` + `dim_date`/`dim_customers`/`dim_products`) and are a
-starting point to add once that model exists in Power BI, not a finished
-measure library.
+Status: **proposed DAX only, and currently blocked**. These have not been
+created in a `.pbix` file, and beyond that every measure below reads
+from `fct_order_items` and/or `dim_customers` -- neither exists in the
+dbt project right now. The project is scoped down to products/orders
+only (see `docs/architecture.md`'s "Current phase" and `data_model.md`'s
+status note): there's no `customers` or `order_items` RAW table yet, so
+none of these measures can be built today, even once a `.pbix` file
+exists. They're kept here as the target measure set for once the fact
+table and customer dimension come back, not a finished measure library.
 
 All revenue/profit/order-count measures are scoped to `order_status =
-"completed"`, matching the same convention used in the dbt reporting
-marts (`mart_daily_sales`, `mart_customer_summary`,
+"completed"`, matching the same convention used by the dbt reporting
+marts before they were removed (`mart_daily_sales`, `mart_customer_summary`,
 `mart_product_performance`) -- refunded and cancelled orders are excluded
-so the numbers agree between dbt and Power BI.
+so the numbers agree between dbt and Power BI once both sides exist again.
 
 ```dax
 Total Revenue =
@@ -83,9 +87,10 @@ DIVIDE ( [Returning Customer Count], [Customer Count] )
 - `Returning Customer Count`/`Rate` intentionally derive "returning" from
   completed order count at query time (> 1 completed order), rather than
   from a stored flag, so it responds correctly to date/region/category
-  filters. This mirrors `is_returning_customer` in
-  `dbt/models/marts/reporting/mart_customer_summary.sql`,
-  which uses the same > 1 rule for the whole-history case.
+  filters. This mirrored `is_returning_customer` in
+  `mart_customer_summary.sql`, which used the same > 1 rule for the
+  whole-history case, before that mart was removed in the
+  products/orders-only scope-down -- restore both together.
 - `Customer Count` is intentionally *not* filtered to completed orders --
   it counts every customer in `dim_customers`, matching how a
   denominator for a rate should behave. Adjust if a different definition

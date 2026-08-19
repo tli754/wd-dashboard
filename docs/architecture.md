@@ -30,6 +30,17 @@ Snowflake DDL is prepared but not executed, and the Power BI model/measures
 are documented but not built in a `.pbix` file. See each stage below for
 what exists versus what's a placeholder.
 
+The dbt project itself is further scoped down to **products/orders
+only** for now -- there's no `customers` or `order_items` RAW table yet
+(only `orders` and `products` are planned as the next CSV-derived RAW
+tables), so `dbt/models/` currently has no `stg_customers`,
+`stg_order_items`, `dim_customers`, `fct_order_items`, or reporting
+marts. Only `stg_orders`/`stg_products` (staging) and
+`dim_date`/`dim_products` (marts) exist. Re-add the customer/order-item
+staging models, the fact table, and the reporting marts together once
+those two RAW tables exist -- see `dbt/models/marts/marts.yml` and
+`dbt_project.yml` for the trimmed config.
+
 ## Technology responsibilities
 
 | Technology | Responsibility | Status |
@@ -37,8 +48,8 @@ what exists versus what's a placeholder.
 | **Python** (`ingestion/`) | Read the four sample CSVs, type-convert, validate PKs/FKs/monetary values/order-total consistency, write clean output to `data/processed/`. | Implemented, tested. |
 | **Apache Airflow** (`dags/`) | Orchestrate the pipeline on a schedule: validate -> process -> load -> transform -> test. Business logic stays in `ingestion/`, not in the DAG. | DAG defined and import-safe; only the first two tasks do real work, the rest are explicit placeholders. |
 | **Snowflake** (`migrations/`, applied via `schemachange deploy`) | Future data warehouse: `RAW` (loaded as-is), `STAGING`/`ANALYTICS` (built by dbt), `REPORTING` (dbt marts for Power BI). | DDL prepared, not executed. No account configured. |
-| **dbt** (`dbt/`) | Transform RAW into a dimensional model: staging views, `dim_*`/`fct_*` tables, `mart_*` reporting tables. | Models written and self-consistent; not yet run (nothing to run against). |
-| **Power BI** (`powerbi/`) | Reporting layer: star-schema semantic model over the dbt marts, DAX measures, dashboards. | Documented only (`data_model.md`, `measures.md`); no `.pbix` file. |
+| **dbt** (`dbt/`) | Transform RAW into a dimensional model: staging views, `dim_*`/`fct_*` tables, `mart_*` reporting tables. | Scoped down to products/orders only: `stg_orders`/`stg_products` staging views and `dim_date`/`dim_products` marts. No `stg_customers`/`stg_order_items` (no customers/order_items RAW table yet), so no fact table (`fct_order_items`) and no reporting marts -- see "Current phase" below. |
+| **Power BI** (`powerbi/`) | Reporting layer: star-schema semantic model over the dbt marts, DAX measures, dashboards. | Documented only (`data_model.md`, `measures.md`); no `.pbix` file. Currently blocked on the fact table above -- see the status notes in both docs. |
 
 ## Snowflake schema ownership and evolution
 
@@ -136,9 +147,12 @@ Each stage is independently swappable and testable:
 - The dbt project's `staging` layer isolates raw-table quirks (naming,
   types) from the `marts` layer, so downstream models and Power BI never
   reference `source()` directly.
-- `fct_order_items` is the single fact table at order-item grain; every
-  dimension (`dim_date`, `dim_customers`, `dim_products`) joins to it in
-  one direction, and every reporting mart is derived from it -- so
-  Power BI's DAX measures and the dbt reporting marts compute revenue the
-  same way (see the "completed orders only" convention noted in both
-  `powerbi/measures.md` and the mart SQL).
+- The target design has a single fact table at order-item grain,
+  `fct_order_items`, with every dimension (`dim_date`, `dim_customers`,
+  `dim_products`) joining to it in one direction, and every reporting
+  mart derived from it -- so Power BI's DAX measures and the dbt
+  reporting marts would compute revenue the same way (see the
+  "completed orders only" convention in `powerbi/measures.md`). That
+  fact table doesn't exist in the current products/orders-only scope
+  (see "Current phase" above) -- today `dim_date` and `dim_products`
+  stand alone, with nothing downstream joining to them yet.
