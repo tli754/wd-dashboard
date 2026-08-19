@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: stg_shopify_orders
+    description: One row per Shopify order, 1:1 with RAW.shopify_orders header fields.
+    columns:
+      - name: order_id
+        description: Primary key. Shopify's GraphQL global ID.
+        tests:
+          - unique
+          - not_null
+      - name: currency_code
+        tests:
+          - not_null
+      - name: financial_status
+        tests:
+          - not_null
+
+  - name: stg_shopify_order_line_items
+    description: >
+      One row per Shopify order line item, flattened out of
+      RAW.shopify_orders.payload:lineItems:nodes.
+    columns:
+      - name: line_item_id
+        description: Primary key. Shopify's GraphQL global ID for the line item.
+        tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: Foreign key to stg_shopify_orders.order_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_shopify_orders')
+                field: order_id
+      - name: quantity
+        tests:
+          - not_null
+
+  - name: stg_shopify_products
+    description: One row per Shopify product, 1:1 with RAW.shopify_products header fields.
+    columns:
+      - name: product_id
+        description: Primary key. Shopify's GraphQL global ID.
+        tests:
+          - unique
+          - not_null
+      - name: status
+        tests:
+          - not_null
+
+  - name: stg_shopify_product_variants
+    description: >
+      One row per Shopify product variant, flattened out of
+      RAW.shopify_products.payload:variants:nodes.
+    columns:
+      - name: variant_id
+        description: Primary key. Shopify's GraphQL global ID for the variant.
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: Foreign key to stg_shopify_products.product_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_shopify_products')
+                field: product_id

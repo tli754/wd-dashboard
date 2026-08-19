@@ -1,12 +1,23 @@
 version: 2
 
-# RAW-layer Snowflake tables. These do not exist yet in this sample-data
-# phase -- no migration under migrations/ creates them yet (only the
-# Shopify RAW tables have a real loader so far; see
-# docs/architecture.md). This file documents the four CSVs in
-# data/sample/ as the intended future source. Staging models reference
-# them via source('wd_raw', <name>) so the lineage is explicit once the
-# Snowflake load stage and its migration both exist.
+# RAW-layer Snowflake tables, from two distinct origins -- see
+# docs/architecture.md's "Current phase" for the full picture:
+#
+#   wd_raw    CSV-derived tables (customers/products/orders/order_items),
+#             mirroring data/sample/*.csv. Documented as the intended
+#             future source for the sample-data phase; no migration
+#             under migrations/ creates them yet, so these are not-yet-
+#             built (only products/orders are in scope right now).
+#
+#   shopify   The two real RAW tables ingestion/shopify_pipeline.py
+#             actually loads (migrations/V1.0.0__init_wd_analytics.sql),
+#             via PUT + COPY INTO -- no CSV involved. PAYLOAD is the raw
+#             flattened Shopify GraphQL node (see
+#             ingestion/shopify/graphql_queries.py,
+#             ingestion/shopify/orders.py::_flatten_order,
+#             ingestion/shopify/products.py::_flatten_product); everything
+#             else is load metadata Python supplies directly, not parsed
+#             out of PAYLOAD.
 sources:
   - name: wd_raw
     description: >
@@ -27,3 +38,48 @@ sources:
         columns:
           - name: order_id
             description: Natural key for an order.
+
+  - name: shopify
+    description: >
+      Raw Shopify Admin API data loaded by ingestion/shopify_pipeline.py.
+      One row per load per record; PAYLOAD holds the full raw GraphQL
+      node, everything else is ingestion metadata. Column contract is
+      verified at runtime by
+      ingestion/snowflake/loader.py::verify_table_contract before every
+      load -- keep this in sync with that if either changes.
+    database: WD_ANALYTICS
+    schema: RAW
+    tables:
+      - name: shopify_orders
+        description: One row per Shopify order per load.
+        columns:
+          - name: shopify_order_id
+            description: Shopify's GraphQL global ID for the order (gid://shopify/Order/...).
+          - name: shop_domain
+            description: Which Shopify store this row came from.
+          - name: source_updated_at
+            description: Shopify's own updatedAt for the order, at extraction time.
+          - name: payload
+            description: >
+              Full flattened order node (header fields + fully-resolved
+              lineItems.nodes) -- see
+              ingestion/shopify/graphql_queries.py::ORDERS_QUERY.
+          - name: ingestion_run_id
+            description: Scopes this load for idempotency checks; see loader.py.
+
+      - name: shopify_products
+        description: One row per Shopify product per load.
+        columns:
+          - name: shopify_product_id
+            description: Shopify's GraphQL global ID for the product (gid://shopify/Product/...).
+          - name: shop_domain
+            description: Which Shopify store this row came from.
+          - name: source_updated_at
+            description: Shopify's own updatedAt for the product, at extraction time.
+          - name: payload
+            description: >
+              Full flattened product node (header fields + fully-resolved
+              variants.nodes) -- see
+              ingestion/shopify/graphql_queries.py::PRODUCTS_QUERY.
+          - name: ingestion_run_id
+            description: Scopes this load for idempotency checks; see loader.py.
