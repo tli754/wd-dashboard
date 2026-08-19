@@ -41,22 +41,30 @@ Sample CSV / future ecommerce APIs
 See [`docs/architecture.md`](docs/architecture.md) for the full breakdown
 of what each technology does and how the stages fit together.
 
-## Current phase: sample data only
+## Current phase: sample-CSV data, plus real Shopify staging
 
-This repository is currently in its **sample-CSV phase**. Everything
-downstream of Python ingestion (Snowflake, dbt, Power BI) is designed and
-committed, but not connected to anything real:
+This repository has two parallel data paths at different stages of
+being connected: a **sample-CSV path** (fictional dev data, still not
+connected to anything real) and a **real Shopify path** (now connected
+through Snowflake RAW and dbt staging).
 
 - No Shopify, Snowflake, Airflow, or Power BI credentials are required to
-  work with this repo.
+  work with the sample-CSV path.
 - `data/sample/*.csv` contains fictional NZ ecommerce data (20 customers,
   15 products, 40 orders, 60 order items) -- see
-  [`docs/data_dictionary.md`](docs/data_dictionary.md).
+  [`docs/data_dictionary.md`](docs/data_dictionary.md). The four
+  CSV-derived RAW tables (`customers`/`products`/`orders`/`order_items`)
+  still don't exist in Snowflake, so `stg_orders`/`stg_products` (the
+  dbt models over them) aren't runnable against the real account yet.
 - The Snowflake DDL has been applied (`make migrate`) against a real
   account -- `WD_ANALYTICS`'s four schemas, its warehouse, and the
-  Shopify RAW tables all exist. The dbt models are syntactically
-  complete and ready to run against that account, but haven't been
-  executed yet.
+  Shopify RAW tables all exist. The real (non-dry-run) Shopify load has
+  since run too: `WD_ANALYTICS.RAW.SHOPIFY_ORDERS`/`SHOPIFY_PRODUCTS`
+  hold real data. `dbt run`/`dbt test` for the four Shopify staging
+  models (`stg_shopify_orders`, `stg_shopify_order_line_items`,
+  `stg_shopify_products`, `stg_shopify_product_variants`) have been
+  executed against that account and pass. The dimensional model (marts)
+  and reporting marts haven't been built over Shopify data yet.
 - The Power BI star schema and DAX measures are documented in
   [`powerbi/`](powerbi/), not built in a `.pbix` file.
 - The sample-data DAG is importable and its first two tasks run for
@@ -129,12 +137,15 @@ variables, idempotency model, security notes, and current limitations.
    [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md#incremental-watermark))
    -- `--updated-since` is computed automatically from the last
    successful load, shared by both the CLI and the daily Airflow DAG.
-   A `--dry-run` against the real Shopify store has succeeded; the real
-   (non-dry-run) load into `RAW` hasn't been run yet.
+   Done -- a real (non-dry-run) load into `RAW.SHOPIFY_ORDERS`/
+   `SHOPIFY_PRODUCTS` has run against the real Shopify store.
 3. **dbt**: point the `dbt/` project at that Snowflake account and run
-   `dbt run` / `dbt test` to build the staging views, dimensional model,
-   and reporting marts over both the CSV-derived RAW tables and the
-   Shopify RAW tables.
+   `dbt run` / `dbt test`. Done for the Shopify staging layer
+   (`stg_shopify_orders`, `stg_shopify_order_line_items`,
+   `stg_shopify_products`, `stg_shopify_product_variants`) -- still
+   pending: staging over the CSV-derived RAW tables (blocked on those
+   tables existing at all), and the dimensional model/reporting marts
+   over either source.
 4. **Power BI**: build the semantic model and DAX measures documented in
    [`powerbi/data_model.md`](powerbi/data_model.md) and
    [`powerbi/measures.md`](powerbi/measures.md) against the dbt output,
