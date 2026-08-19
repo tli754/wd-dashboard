@@ -1,17 +1,6 @@
 version: 2
 
 models:
-  - name: stg_customers
-    description: One row per customer, 1:1 with RAW.customers, typed and renamed.
-    columns:
-      - name: customer_id
-        description: Primary key.
-        tests:
-          - unique
-          - not_null
-      - name: email
-        tests:
-          - not_null
 
   - name: stg_products
     description: One row per product, 1:1 with RAW.products, typed and renamed.
@@ -34,40 +23,14 @@ models:
           - unique
           - not_null
       - name: customer_id
-        description: Foreign key to stg_customers.customer_id.
+        description: >
+          Customer identifier on the order header. No customers model
+          exists yet in this scoped-down (products/orders only) phase,
+          so there's no relationships test against it here.
         tests:
           - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_customers')
-                field: customer_id
       - name: order_status
         tests:
           - accepted_values:
               arguments:
                 values: ['completed', 'refunded', 'cancelled']
-
-  - name: stg_order_items
-    description: One row per order line item, 1:1 with RAW.order_items, typed and renamed.
-    columns:
-      - name: order_item_id
-        description: Primary key.
-        tests:
-          - unique
-          - not_null
-      - name: order_id
-        description: Foreign key to stg_orders.order_id.
-        tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_orders')
-                field: order_id
-      - name: product_id
-        description: Foreign key to stg_products.product_id.
-        tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_products')
-                field: product_id

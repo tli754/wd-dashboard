@@ -16,8 +16,13 @@ clean-targets:
 # Materialisation strategy, keyed to the flow:
 #   RAW (Snowflake source tables, not built by dbt)
 #     -> staging (1:1 views over RAW, light cleaning/casting)
-#     -> marts/dimensions + marts/facts (tables, the warehouse for BI)
-#     -> marts/reporting (tables, pre-aggregated for Power BI)
+#     -> marts/dimensions (tables, the warehouse for BI)
+#
+# Scoped down to products/orders only for now -- no customers or
+# order_items RAW table yet, so marts/facts and marts/reporting have no
+# models (fct_order_items needs order_items for its grain; every
+# reporting mart reads from fct_order_items). Re-add their config
+# blocks here when those come back.
 models:
   wd_analytics:
     staging:
@@ -27,9 +32,3 @@ models:
       dimensions:
         +materialized: table
         +schema: analytics
-      facts:
-        +materialized: table
-        +schema: analytics
-      reporting:
-        +materialized: table
-        +schema: reporting
