@@ -36,14 +36,7 @@ dbt/wd_analytics/logs/
 # Real dbt profile (only the .example template is committed)
 dbt/wd_analytics/profiles.yml
 
-# Generated processed data (sample inputs and .gitkeep are kept)
-data/processed/*
-!data/processed/.gitkeep
-
-# Temporary JSONL extracts written by the Shopify ingestion pipeline
-# (ingestion/shopify_pipeline.py) -- never committed, one run-id
-# subdirectory per execution.
-data/tmp/
+data/
 
 # Power BI local cache / lock files
 *.pbix.bak

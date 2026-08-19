@@ -52,8 +52,11 @@ committed, but not connected to anything real:
 - `data/sample/*.csv` contains fictional NZ ecommerce data (20 customers,
   15 products, 40 orders, 60 order items) -- see
   [`docs/data_dictionary.md`](docs/data_dictionary.md).
-- The dbt models and Snowflake DDL are syntactically complete and ready
-  to run once a real Snowflake account exists, but haven't been executed.
+- The Snowflake DDL has been applied (`make migrate`) against a real
+  account -- `WD_ANALYTICS`'s four schemas, its warehouse, and the
+  Shopify RAW tables all exist. The dbt models are syntactically
+  complete and ready to run against that account, but haven't been
+  executed yet.
 - The Power BI star schema and DAX measures are documented in
   [`powerbi/`](powerbi/), not built in a `.pbix` file.
 - The sample-data DAG is importable and its first two tasks run for
@@ -112,13 +115,13 @@ variables, idempotency model, security notes, and current limitations.
 
 ## Planned next stages
 
-1. **Snowflake**: run `schemachange deploy` (`make migrate`) against a
-   real account to create `WD_ANALYTICS.RAW.SHOPIFY_ORDERS`/
+1. **Snowflake**: done -- `schemachange deploy` (`make migrate`) has been
+   run against a real account, creating `WD_ANALYTICS.RAW.SHOPIFY_ORDERS`/
    `SHOPIFY_PRODUCTS` -- the Shopify pipeline only ever loads into them,
-   never creates them. The four CSV-derived RAW tables aren't created
-   yet; nothing loads CSV data into Snowflake until `load_snowflake_raw`
-   in `dags/wd_ecommerce_pipeline.py` is implemented (see
-   `docs/architecture.md`).
+   never creates them. The four CSV-derived RAW tables still aren't
+   created; nothing loads CSV data into Snowflake until
+   `load_snowflake_raw` in `dags/wd_ecommerce_pipeline.py` is implemented
+   (see `docs/architecture.md`).
 2. **Shopify ingestion**: `scripts/run_shopify_ingestion.py` and
    [`dags/wd_shopify_ingestion.py`](dags/wd_shopify_ingestion.py) already
    persist a per-entity watermark
@@ -126,7 +129,8 @@ variables, idempotency model, security notes, and current limitations.
    [`docs/shopify_ingestion.md`](docs/plans/shopify_ingestion.md#incremental-watermark))
    -- `--updated-since` is computed automatically from the last
    successful load, shared by both the CLI and the daily Airflow DAG.
-   Needs a real Snowflake account to actually run against.
+   A `--dry-run` against the real Shopify store has succeeded; the real
+   (non-dry-run) load into `RAW` hasn't been run yet.
 3. **dbt**: point the `dbt/` project at that Snowflake account and run
    `dbt run` / `dbt test` to build the staging views, dimensional model,
    and reporting marts over both the CSV-derived RAW tables and the
